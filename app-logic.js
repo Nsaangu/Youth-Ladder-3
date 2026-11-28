@@ -1,529 +1,404 @@
-let communityAccessCode = null;
-let dockPasscode = null;
-let pendingEmailCode = null;
+// ============================================================
+// Youth Ladder Zambia: app-logic.js (Supabase version)
+//
+// Needs this tag in index.html BEFORE app-logic.js:
+//   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+// ============================================================
+
+const SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY"; // public by design; RLS protects the data. NEVER put the service_role key here.
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ---------- Small helpers ----------
+const $ = (id) => document.getElementById(id);
+const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
+const show = (id) => $(id)?.classList.remove("hidden");
+const hide = (id) => $(id)?.classList.add("hidden");
+const setHTML = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STAFF = ["moderator", "admin", "developer"];
+
+const state = { profile: null, helplines: [], published: [], pending: [], roleApps: [], developers: [] };
 let pendingRegisterEmail = null;
-let pendingRegisterPassword = null;
 let pendingRegisterId = null;
-let pendingPostContent = null;
-let pendingPostApprovalCode = null;
-let userHasSetDockPasscode = localStorage.getItem("user-dock-passcode-set") === "true";
-let userHasSeenDockNotice = localStorage.getItem("dock-notice-accepted") === "true";
+let pendingApplyForRole = false;
 
+const role = () => state.profile?.role || null;
+const isStaff = () => STAFF.includes(role());
 
-// Simple local storage save/load utilities
-function saveLocalData(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
-function loadLocalData(key, defaultVal) {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : defaultVal;
+// ---------- Load data from the server ----------
+async function loadProfile() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { state.profile = null; return; }
+  const { data } = await sb.from("profiles")
+    .select("id,email,role,is_head_developer").eq("id", session.user.id).single();
+  state.profile = data || null;
 }
-function simpleHash(str) {
-    let hash = 0;
-    for(let i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
-    return hash.toString();
+
+async function refreshData() {
+  await loadProfile();
+  const queries = [
+    sb.from("helplines").select("id,name,number").order("id"),
+    sb.from("posts").select("id,content,created_at").eq("status", "published")
+      .order("created_at", { ascending: false }).limit(100),
+  ];
+  if (isStaff()) {
+    queries.push(sb.from("posts").select("id,content,created_at").eq("status", "pending").order("created_at"));
+  }
+  if (role() === "developer") {
+    queries.push(sb.from("role_applications").select("id,target_role,verification_id,profiles(email)")
+      .eq("status", "pending").order("created_at"));
+    queries.push(sb.from("profiles").select("id,email").eq("role", "developer"));
+  }
+  const res = await Promise.all(queries);
+  state.helplines = res[0].data || [];
+  state.published = res[1].data || [];
+  state.pending = isStaff() ? (res[2].data || []) : [];
+  state.roleApps = role() === "developer" ? (res[3].data || []) : [];
+  state.developers = role() === "developer" ? (res[4].data || []) : [];
+  updateRoleUI();
+  render();
 }
-function generateRandom6DigitCode() { return Math.floor(100000 + Math.random() * 900000).toString(); }
 
-
-// Initialize full app state with head developer account pre-created
-let appState = loadLocalData("ylz-community-data", {
-    currentUser: null,
-    users: [
-        {id:1, email:"user@example.com", passwordHash: simpleHash("user123"), role:"user", verified: true, verificationId:"", twoFAEnabled: false},
-        {id:2, email:"mod@example.com", passwordHash: simpleHash("mod123"), role:"moderator", verified: true, verificationId:"", twoFAEnabled: true, twoFASecret:"123456"},
-        {id:3, email:"admin@example.com", passwordHash: simpleHash("admin123"), role:"admin", verified: true, verificationId:"", twoFAEnabled: true, twoFASecret:"123456"},
-        {id:4, email:"davidmazeelementdaka@gmail.com", passwordHash: simpleHash("headdev123"), role:"developer", verified: true, verificationId:"HEAD_DEV_MASTER", twoFAEnabled: false, isHeadDeveloper: true}
-    ],
-    pendingAccounts: [],
-    pendingPosts: [],
-    publishedPosts: [],
-    helplines: [
-        {id:1, name:"Zambia 24/7 Mental Health Support Line", number:"+260 97 123 4567"},
-        {id:2, name:"Childline Zambia", number:"116"},
-        {id:3, name:"Zambia Police Emergency", number:"999"}
-    ],
-    developerAccounts: [],
-    pendingRoleApplications: [],
-    auditLog: []
-});
-
-
-let dockState = loadLocalData("ylz-private-dock", {
-    journal: "", goodHabits: [], badHabits: [], goals: [], resolutions: [], monthlyIncome: 0, totalSavings: 0
-});
-
-
-function saveAppState() { saveLocalData("ylz-community-data", appState); updateRoleUI(); renderAllDynamicUI(); }
-function saveDockState() { saveLocalData("ylz-private-dock", dockState); }
-
-
+// ---------- UI ----------
 function updateRoleUI() {
-    if(!appState.currentUser) {
-        document.getElementById("auth-buttons").classList.remove("hidden");
-        document.getElementById("user-menu").classList.add("hidden");
-        document.getElementById("mod-nav-btn").classList.add("hidden");
-        document.getElementById("admin-nav-btn").classList.add("hidden");
-        document.getElementById("dev-nav-btn").classList.add("hidden");
-        return;
-    }
-    document.getElementById("auth-buttons").classList.add("hidden");
-    document.getElementById("user-menu").classList.remove("hidden");
-    document.getElementById("current-role").textContent = `Logged in as ${appState.currentUser.role}`;
-    if(appState.currentUser.role === "moderator" || appState.currentUser.role === "admin" || appState.currentUser.role === "developer") {
-        document.getElementById("mod-nav-btn").classList.remove("hidden");
-    }
-    if(appState.currentUser.role === "admin" || appState.currentUser.role === "developer") {
-        document.getElementById("admin-nav-btn").classList.remove("hidden");
-    }
-    if(appState.currentUser.role === "developer") {
-        document.getElementById("dev-nav-btn").classList.remove("hidden");
-    }
+  if (!state.profile) {
+    show("auth-buttons"); hide("user-menu");
+    hide("mod-nav-btn"); hide("admin-nav-btn"); hide("dev-nav-btn");
+    return;
+  }
+  hide("auth-buttons"); show("user-menu");
+  const label = $("current-role");
+  if (label) label.textContent = `Logged in as ${role()}`;
+  if (isStaff()) show("mod-nav-btn"); else hide("mod-nav-btn");
+  if (role() === "admin" || role() === "developer") show("admin-nav-btn"); else hide("admin-nav-btn");
+  if (role() === "developer") show("dev-nav-btn"); else hide("dev-nav-btn");
 }
 
+function render() {
+  setHTML("helplines-list", state.helplines.map((line) => `
+    <div class="p-4 bg-blue-50 rounded-lg flex justify-between items-center">
+      <div>
+        <h3 class="font-bold text-blue-800">${esc(line.name)}</h3>
+        <p class="text-sm text-gray-600 mt-1">${esc(line.number)}</p>
+      </div>
+      ${role() === "developer" ? `<button onclick="deleteHelpline(${Number(line.id)})" class="text-red-500"><i class="fa fa-trash"></i></button>` : ""}
+    </div>`).join(""));
 
-function renderAllDynamicUI() {
-    // Render helplines
-    document.getElementById("helplines-list").innerHTML = appState.helplines.map(line => `
-        <div class="p-4 bg-blue-50 rounded-lg flex justify-between items-center">
-            <div>
-                <h3 class="font-bold text-blue-800">${line.name}</h3>
-                <p class="text-sm text-gray-600 mt-1">${line.number}</p>
-            </div>
-            ${appState.currentUser?.role === "developer" ? `<button onclick="deleteHelpline(${line.id})" class="text-red-500"><i class="fa fa-trash"></i></button>` : ""}
-        </div>
-    `).join("");
+  setHTML("published-posts", state.profile
+    ? state.published.map((post) => `
+      <div class="bg-white rounded-xl p-4 shadow-md">
+        <p class="text-gray-700 whitespace-pre-wrap">${esc(post.content)}</p>
+        <p class="text-xs text-gray-400 mt-2">Community member · ${esc(new Date(post.created_at).toLocaleDateString())}</p>
+      </div>`).join("")
+    : `<p class="text-gray-500 p-4">Please log in to read and share community posts.</p>`);
 
+  setHTML("mod-pending-posts", state.pending.map((post) => `
+    <div class="p-3 bg-white rounded-lg border">
+      <p class="text-gray-700 whitespace-pre-wrap">${esc(post.content)}</p>
+      <div class="flex gap-2 mt-2">
+        <button onclick="approvePendingPost(${Number(post.id)})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
+        <button onclick="rejectPendingPost(${Number(post.id)})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
+      </div>
+    </div>`).join(""));
 
-    // Render published posts
-    document.getElementById("published-posts").innerHTML = appState.publishedPosts.map(post => `
-        <div class="bg-white rounded-xl p-4 shadow-md">
-            <p class="text-gray-700">${post.content}</p>
-            <p class="text-xs text-gray-400 mt-2">Posted by ${post.authorEmail}</p>
-        </div>
-    `).join("");
+  setHTML("admin-pending-accounts",
+    `<p class="text-sm text-gray-500">Accounts are verified automatically by email code. Moderator/admin applications are reviewed in the Developer panel.</p>`);
 
+  setHTML("dev-accounts-list", state.developers.map((dev) => `
+    <div class="p-3 bg-white rounded-lg border flex justify-between items-center">
+      <p class="text-gray-700">${esc(dev.email)}</p>
+      ${state.profile?.is_head_developer && dev.id !== state.profile.id
+        ? `<button onclick="removeDeveloper('${esc(dev.id)}')" class="text-red-500"><i class="fa fa-trash"></i> Remove</button>` : ""}
+    </div>`).join(""));
 
-    // Render moderator pending posts
-    document.getElementById("mod-pending-posts").innerHTML = appState.pendingPosts.map(post => `
-        <div class="p-3 bg-white rounded-lg border">
-            <p class="text-gray-700">${post.content}</p>
-            <p class="text-xs text-gray-400 mt-1">From: ${post.authorEmail}</p>
-            <div class="flex gap-2 mt-2">
-                <button onclick="approvePendingPost(${post.id})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
-                <button onclick="rejectPendingPost(${post.id})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
-            </div>
-        </div>
-    `).join("");
-
-
-    // Render admin pending accounts
-    document.getElementById("admin-pending-accounts").innerHTML = appState.pendingAccounts.map(acc => `
-        <div class="p-3 bg-white rounded-lg border">
-            <p class="text-gray-700">${acc.email}</p>
-            <p class="text-xs text-gray-400 mt-1">ID: ${acc.verificationId}</p>
-            <div class="flex gap-2 mt-2">
-                <button onclick="approvePendingAccount(${acc.id})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
-                <button onclick="rejectPendingAccount(${acc.id})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
-            </div>
-        </div>
-    `).join("");
-
-
-    // Render developer accounts list
-    document.getElementById("dev-accounts-list").innerHTML = appState.developerAccounts.map(dev => `
-        <div class="p-3 bg-white rounded-lg border flex justify-between items-center">
-            <p class="text-gray-700">${dev.email}</p>
-            ${appState.currentUser?.isHeadDeveloper ? `<button onclick="deleteDeveloperAccount(${dev.id})" class="text-red-500"><i class="fa fa-trash"></i> Delete</button>` : ""}
-        </div>
-    `).join("");
-
-
-    // Render pending role applications
-    document.getElementById("dev-pending-role-applications").innerHTML = appState.pendingRoleApplications.map(app => `
-        <div class="p-3 bg-white rounded-lg border">
-            <p class="text-gray-700">${app.email} applied for ${app.targetRole} role</p>
-            <div class="flex gap-2 mt-2">
-                <button onclick="approveRoleApplication(${app.id})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
-                <button onclick="rejectRoleApplication(${app.id})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
-            </div>
-        </div>
-    `).join("");
+  setHTML("dev-pending-role-applications", state.roleApps.map((app) => `
+    <div class="p-3 bg-white rounded-lg border">
+      <p class="text-gray-700">${esc(app.profiles?.email)} applied for ${esc(app.target_role)} role</p>
+      <p class="text-xs text-gray-400 mt-1">ID: ${esc(app.verification_id || "not given")}</p>
+      <div class="flex gap-2 mt-2">
+        <button onclick="approveRoleApplication(${Number(app.id)})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
+        <button onclick="rejectRoleApplication(${Number(app.id)})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
+      </div>
+    </div>`).join(""));
 }
-
 
 function switchTab(tabName) {
-    document.querySelectorAll(".app-tab").forEach(tab => tab.classList.add("hidden"));
-    document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+  document.querySelectorAll(".app-tab").forEach((tab) => tab.classList.add("hidden"));
+  $(`tab-${tabName}`)?.classList.remove("hidden");
 }
+function openRoleLogin() { show("role-login-modal"); }
+async function logout() {
+  await sb.auth.signOut();
+  state.profile = null;
+  await refreshData();
+  switchTab("feed");
+}
+
+// ---------- Actions that change data (the SERVER decides if they are allowed) ----------
+async function run(request, okMessage) {
+  const { error } = await request;
+  if (error) { alert("That action was not allowed or failed: " + error.message); return false; }
+  if (okMessage) alert(okMessage);
+  await refreshData();
+  return true;
+}
+window.deleteHelpline = (id) => run(sb.from("helplines").delete().eq("id", id));
+window.approvePendingPost = (id) => run(sb.from("posts").update({ status: "published" }).eq("id", id));
+window.rejectPendingPost = (id) => run(sb.from("posts").update({ status: "rejected" }).eq("id", id));
+window.approveRoleApplication = (id) => run(sb.rpc("approve_role_application", { app_id: id }));
+window.rejectRoleApplication = (id) => run(sb.from("role_applications").update({ status: "rejected" }).eq("id", id));
+window.removeDeveloper = (id) =>
+  confirm("Remove this developer's access?") && run(sb.rpc("set_user_role", { target_id: id, new_role: "user" }));
+
+// ============================================================
+// PRIVATE DOCK: encrypted on this device (AES-GCM, key from your passcode)
+// Forgetting the passcode means the data cannot be recovered.
+// ============================================================
+const DOCK_STORE = "ylz-dock-encrypted";
+const emptyDock = () => ({ journal: "", goodHabits: [], badHabits: [], goals: [], resolutions: [], monthlyIncome: 0, totalSavings: 0 });
+let dockState = emptyDock();
+let dockKey = null;
+let dockSalt = null;
+const hasDockPasscode = () => !!localStorage.getItem(DOCK_STORE);
+
+function toB64(buf) {
+  const bytes = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function deriveKey(passcode, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passcode), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function persistDock() {
+  if (!dockKey) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, dockKey,
+    new TextEncoder().encode(JSON.stringify(dockState)));
+  localStorage.setItem(DOCK_STORE, JSON.stringify({ salt: toB64(dockSalt), iv: toB64(iv), data: toB64(data) }));
+}
+
+async function unlockDockWith(passcode) {
+  try {
+    const blob = JSON.parse(localStorage.getItem(DOCK_STORE));
+    const salt = fromB64(blob.salt);
+    const key = await deriveKey(passcode, salt);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(blob.iv) }, key, fromB64(blob.data));
+    dockState = { ...emptyDock(), ...JSON.parse(new TextDecoder().decode(plain)) };
+    dockKey = key; dockSalt = salt;
+    return true;
+  } catch { return false; }
+}
+
+function renderDock() {
+  const setVal = (id, v) => { const el = $(id); if (el) el.value = v; };
+  setVal("private-journal", dockState.journal);
+  setVal("monthly-income", dockState.monthlyIncome);
+  setVal("total-savings", dockState.totalSavings);
+  setHTML("good-habits-list", dockState.goodHabits.map((h) => `<p>✅ ${esc(h)}</p>`).join(""));
+  setHTML("bad-habits-list", dockState.badHabits.map((h) => `<p>⏳ ${esc(h)}</p>`).join(""));
+  setHTML("goals-list", dockState.goals.map((h) => `<p>📚 ${esc(h)}</p>`).join(""));
+  setHTML("resolutions-list", dockState.resolutions.map((h) => `<p>🏃 ${esc(h)}</p>`).join(""));
+  // Kept from the original: income minus total savings. Check this is the figure you want.
+  setHTML("financial-summary", `<p>💸 Monthly balance: ZMW ${Number(dockState.monthlyIncome) - Number(dockState.totalSavings)}</p>`);
+}
+
+function enterDock() { switchTab("dock"); renderDock(); }
+
 function openDock() {
-    if(!userHasSetDockPasscode) { 
-        document.getElementById("dock-first-setup-modal").classList.remove("hidden");
-        return;
-    }
-    if(!userHasSeenDockNotice) {
-        document.getElementById("dock-warning-modal").classList.remove("hidden");
-        return;
-    }
-    document.getElementById("dock-unlock-modal").classList.remove("hidden");
-}
-function openRoleLogin() {
-    document.getElementById("role-login-modal").classList.remove("hidden");
-}
-function logout() { appState.currentUser = null; saveAppState(); switchTab('feed'); }
-
-
-// Helpline management functions
-window.deleteHelpline = function(id) {
-    appState.helplines = appState.helplines.filter(line => line.id !== id);
-    saveAppState();
-}
-window.deleteDeveloperAccount = function(id) {
-    if(!appState.currentUser?.isHeadDeveloper) return alert("Only head developer can delete developer accounts");
-    appState.developerAccounts = appState.developerAccounts.filter(dev => dev.id !== id);
-    saveAppState();
-}
-window.approvePendingPost = function(id) {
-    const post = appState.pendingPosts.find(p => p.id === id);
-    if(post) {
-        appState.publishedPosts.push(post);
-        appState.pendingPosts = appState.pendingPosts.filter(p => p.id !== id);
-        saveAppState();
-    }
-}
-window.rejectPendingPost = function(id) {
-    appState.pendingPosts = appState.pendingPosts.filter(p => p.id !== id);
-    saveAppState();
-}
-window.approvePendingAccount = function(id) {
-    const acc = appState.pendingAccounts.find(a => a.id === id);
-    if(acc) {
-        acc.verified = true;
-        appState.users.push(acc);
-        appState.pendingAccounts = appState.pendingAccounts.filter(a => a.id !== id);
-        saveAppState();
-    }
-}
-window.rejectPendingAccount = function(id) {
-    appState.pendingAccounts = appState.pendingAccounts.filter(a => a.id !== id);
-    saveAppState();
-}
-window.approveRoleApplication = function(id) {
-    const app = appState.pendingRoleApplications.find(a => a.id === id);
-    if(app) {
-        const user = appState.users.find(u => u.email === app.email);
-        if(user) user.role = app.targetRole;
-        appState.pendingRoleApplications = appState.pendingRoleApplications.filter(a => a.id !== id);
-        saveAppState();
-    }
-}
-window.rejectRoleApplication = function(id) {
-    appState.pendingRoleApplications = appState.pendingRoleApplications.filter(a => a.id !== id);
-    saveAppState();
+  if (!hasDockPasscode()) return show("dock-first-setup-modal");
+  if (localStorage.getItem("dock-notice-accepted") !== "true") return show("dock-warning-modal");
+  if (dockKey) return enterDock();
+  show("dock-unlock-modal");
 }
 
+async function addDockItem(inputId, listKey) {
+  const el = $(inputId);
+  const value = el.value.trim();
+  if (!value) return alert("Please enter some content first");
+  if (!dockKey) return alert("Please unlock your private dock first");
+  dockState[listKey].push(value);
+  await persistDock();
+  el.value = "";
+  renderDock();
+}
 
+// ============================================================
+// Wire up buttons
+// ============================================================
 document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("unlock-platform").addEventListener("click", () => {
-        communityAccessCode = document.getElementById("community-secret-key").value.trim();
-        if(!communityAccessCode) return alert("Please enter the community access code");
-        document.getElementById("community-key-modal").classList.add("hidden");
-        alert("Platform unlocked successfully");
-        renderAllDynamicUI();
-    })
+  // The old "shared access code" was checked in the browser, so anyone could bypass it.
+  // Real access control now comes from logging in (see the database policies).
+  hide("community-key-modal");
 
+  // Close buttons
+  document.querySelectorAll(".close-modal").forEach((btn) =>
+    btn.addEventListener("click", (e) => e.target.closest(".fixed")?.classList.add("hidden")));
 
-    document.getElementById("confirm-first-dock-key").addEventListener("click", () => {
-        const key1 = document.getElementById("first-dock-key-1").value.trim();
-        const key2 = document.getElementById("first-dock-key-2").value.trim();
-        if(!key1 || key1.length < 8) return alert("Your private dock passcode must be at least 8 characters long");
-        if(key1 !== key2) return alert("The two passcodes you entered do not match, please re-enter");
-        dockPasscode = simpleHash(key1);
-        localStorage.setItem("user-dock-passcode-set", "true");
-        userHasSetDockPasscode = true;
-        document.getElementById("dock-first-setup-modal").classList.add("hidden");
-        alert("Your custom private dock passcode has been set successfully, please remember it well");
-    })
+  // Open modals
+  on("open-login-btn", () => show("login-modal"));
+  on("open-register-btn", () => show("register-modal"));
 
+  // ----- Private dock -----
+  on("confirm-first-dock-key", async () => {
+    const key1 = $("first-dock-key-1").value.trim();
+    const key2 = $("first-dock-key-2").value.trim();
+    if (key1.length < 8) return alert("Your private dock passcode must be at least 8 characters long");
+    if (key1 !== key2) return alert("The two passcodes do not match, please re-enter");
+    dockSalt = crypto.getRandomValues(new Uint8Array(16));
+    dockKey = await deriveKey(key1, dockSalt);
+    dockState = emptyDock();
+    // Move any old unencrypted data from the previous version into the encrypted dock
+    try {
+      const legacy = localStorage.getItem("ylz-private-dock");
+      if (legacy) dockState = { ...emptyDock(), ...JSON.parse(legacy) };
+    } catch { /* ignore broken legacy data */ }
+    await persistDock();
+    localStorage.removeItem("ylz-private-dock");
+    localStorage.removeItem("user-dock-passcode-set");
+    $("first-dock-key-1").value = ""; $("first-dock-key-2").value = "";
+    hide("dock-first-setup-modal");
+    alert("Your private dock passcode is set. Please remember it: it cannot be recovered.");
+    openDock();
+  });
 
-    document.getElementById("accept-dock-warning").addEventListener("click", () => {
-        localStorage.setItem("dock-notice-accepted", "true");
-        userHasSeenDockNotice = true;
-        document.getElementById("dock-warning-modal").classList.add("hidden");
-        document.getElementById("dock-unlock-modal").classList.remove("hidden");
-    })
+  on("accept-dock-warning", () => {
+    localStorage.setItem("dock-notice-accepted", "true");
+    hide("dock-warning-modal");
+    openDock();
+  });
 
+  on("unlock-dock", async () => {
+    const input = $("dock-unlock-key").value.trim();
+    if (!(await unlockDockWith(input))) return alert("Wrong passcode, please try again");
+    $("dock-unlock-key").value = "";
+    hide("dock-unlock-modal");
+    enterDock();
+  });
 
-    document.getElementById("unlock-dock").addEventListener("click", () => {
-        const inputKey = document.getElementById("dock-unlock-key").value.trim();
-        if(simpleHash(inputKey) !== simpleHash(dockPasscode)) return alert("Wrong passcode, please try again");
-        document.getElementById("dock-unlock-modal").classList.add("hidden");
-        switchTab('dock');
-        document.getElementById("private-journal").value = dockState.journal;
-        document.getElementById("monthly-income").value = dockState.monthlyIncome;
-        document.getElementById("total-savings").value = dockState.totalSavings;
-        document.getElementById("good-habits-list").innerHTML = dockState.goodHabits.map(h => `<p>✅ ${h}</p>`).join("");
-        document.getElementById("bad-habits-list").innerHTML = dockState.badHabits.map(h => `<p>⏳ ${h}</p>`).join("");
-        document.getElementById("goals-list").innerHTML = dockState.goals.map(h => `<p>📚 ${h}</p>`).join("");
-        document.getElementById("resolutions-list").innerHTML = dockState.resolutions.map(h => `<p>🏃 ${h}</p>`).join("");
-        document.getElementById("financial-summary").innerHTML = `<p>💸 Monthly balance: ZMW ${dockState.monthlyIncome - dockState.totalSavings}</p>`;
-    })
+  on("save-journal", async () => {
+    if (!dockKey) return alert("Please unlock your private dock first");
+    dockState.journal = $("private-journal").value.trim();
+    await persistDock();
+    alert("Private journal saved successfully");
+  });
+  on("add-good-habit", () => addDockItem("new-good-habit", "goodHabits"));
+  on("add-bad-habit", () => addDockItem("new-bad-habit", "badHabits"));
+  on("add-goal", () => addDockItem("new-goal", "goals"));
+  on("add-resolution", () => addDockItem("new-resolution", "resolutions"));
+  on("save-finances", async () => {
+    if (!dockKey) return alert("Please unlock your private dock first");
+    dockState.monthlyIncome = Number($("monthly-income").value) || 0;
+    dockState.totalSavings = Number($("total-savings").value) || 0;
+    await persistDock();
+    renderDock();
+    alert("Financial data saved successfully");
+  });
 
+  // ----- Register: email code is sent and checked by Supabase on the server -----
+  on("send-verification-code", async () => {
+    const email = $("register-email").value.trim().toLowerCase();
+    const password = $("register-password").value;
+    const verificationId = $("register-id")?.value.trim() || "";
+    const applying = !!$("apply-for-admin-role")?.checked;
+    if (!email || !password) return alert("Please enter your email and a password");
+    if (password.length < 8) return alert("Your password must be at least 8 characters long");
+    if (applying && !verificationId) return alert("Please enter your verification ID to apply for a role");
+    const { error } = await sb.auth.signUp({ email, password });
+    if (error) return alert("Could not send the code: " + error.message);
+    pendingRegisterEmail = email;
+    pendingRegisterId = verificationId;
+    pendingApplyForRole = applying;
+    show("email-verification-field");
+    alert("We emailed a 6-digit code to " + email + ". Enter it below to finish. Check your spam folder too.");
+  });
 
-    // Close all modals when clicking close button
-    document.querySelectorAll(".close-modal").forEach(btn => {
-        btn.addEventListener("click", (e) => e.target.closest(".fixed").classList.add("hidden"));
-    })
+  on("submit-register", async () => {
+    if (!pendingRegisterEmail) return alert("Please request a verification code first");
+    const token = $("email-verification-code").value.trim();
+    const { data, error } = await sb.auth.verifyOtp({ email: pendingRegisterEmail, token, type: "signup" });
+    if (error) return alert("That code is wrong or has expired. Please request a new one.");
+    if (pendingApplyForRole && data.user) {
+      const { error: appError } = await sb.from("role_applications").insert({
+        user_id: data.user.id, target_role: "moderator", verification_id: pendingRegisterId,
+      });
+      if (appError) alert("Your account is verified, but the role application failed: " + appError.message);
+    }
+    pendingRegisterEmail = null;
+    hide("register-modal");
+    alert("Your email is verified and you are logged in." + (pendingApplyForRole ? " Your role application is waiting for review." : ""));
+  });
 
+  // ----- Login -----
+  on("submit-login", async () => {
+    const email = $("login-email").value.trim().toLowerCase();
+    const password = $("login-password").value;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      return alert(/not confirmed/i.test(error.message)
+        ? "Please verify your email first: register again to get a new code."
+        : "Wrong email or password");
+    }
+    hide("login-modal");
+  });
 
-    // Open modals trigger
-    document.getElementById("open-login-btn").addEventListener("click", () => document.getElementById("login-modal").classList.remove("hidden"));
-    document.getElementById("open-register-btn").addEventListener("click", () => document.getElementById("register-modal").classList.remove("hidden"));
+  on("submit-role-login", async () => {
+    const email = $("role-login-email").value.trim().toLowerCase();
+    const password = $("role-login-password").value;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return alert("Invalid credentials");
+    await loadProfile();
+    if (!isStaff()) {
+      await sb.auth.signOut();
+      state.profile = null;
+      return alert("This account does not have moderator, admin or developer access");
+    }
+    hide("role-login-modal");
+    await refreshData();
+  });
 
+  // ----- Posting: goes straight to the moderator queue -----
+  on("submit-new-post", async () => {
+    if (!state.profile) return alert("Please log in first to post content");
+    const content = $("new-post-content").value.trim();
+    if (!content) return alert("Please write your post content first");
+    if (content.length > 2000) return alert("Posts can be at most 2000 characters");
+    const ok = await run(sb.from("posts").insert({ author_id: state.profile.id, content, status: "pending" }));
+    if (ok) {
+      $("new-post-content").value = "";
+      alert("Your post has been submitted to the moderator review queue");
+    }
+  });
 
-    // Login logic
-    document.getElementById("submit-login").addEventListener("click", () => {
-        const email = document.getElementById("login-email").value.trim();
-        const password = document.getElementById("login-password").value.trim();
-        const targetUser = appState.users.find(u => u.email === email && u.passwordHash === simpleHash(password));
-        if(!targetUser) return alert("Wrong email or password");
-        if(targetUser.twoFAEnabled) {
-            document.getElementById("2fa-field").classList.remove("hidden");
-            return alert("Please enter your 6-digit 2FA code");
-        }
-        appState.currentUser = targetUser;
-        saveAppState();
-        document.getElementById("login-modal").classList.add("hidden");
-        alert("Login successful");
-    })
+  // ----- Developer panel -----
+  on("add-new-helpline", async () => {
+    const name = $("new-helpline-name").value.trim();
+    const number = $("new-helpline-number").value.trim();
+    if (!name || !number) return alert("Please fill both helpline name and number");
+    const ok = await run(sb.from("helplines").insert({ name, number }), "New helpline added successfully");
+    if (ok) { $("new-helpline-name").value = ""; $("new-helpline-number").value = ""; }
+  });
 
+  // Developers can no longer be "created" with a password in the browser.
+  // The person registers normally, then the head developer promotes them here by email.
+  on("create-new-dev-account", async () => {
+    if (!state.profile?.is_head_developer) return alert("Only the head developer can add developers");
+    const email = $("new-dev-email").value.trim().toLowerCase();
+    if (!email) return alert("Please enter the email of a registered user");
+    const { data: target } = await sb.from("profiles").select("id").eq("email", email).maybeSingle();
+    if (!target) return alert("No registered user has that email. Ask them to register first.");
+    const ok = await run(sb.rpc("set_user_role", { target_id: target.id, new_role: "developer" }), "Developer access granted");
+    if (ok) $("new-dev-email").value = "";
+  });
 
-    // Role verification login logic
-    document.getElementById("submit-role-login").addEventListener("click", () => {
-        const email = document.getElementById("role-login-email").value.trim();
-        const password = document.getElementById("role-login-password").value.trim();
-        const targetUser = appState.users.find(u => u.email === email && u.passwordHash === simpleHash(password));
-        if(!targetUser || !["moderator", "admin", "developer"].includes(targetUser.role)) return alert("Invalid role account credentials");
-        appState.currentUser = targetUser;
-        saveAppState();
-        document.getElementById("role-login-modal").classList.add("hidden");
-        alert("Role access unlocked successfully");
-    })
-
-
-    // Register flow logic
-    document.getElementById("send-verification-code").addEventListener("click", () => {
-        pendingEmailCode = generateRandom6DigitCode();
-        pendingRegisterEmail = document.getElementById("register-email").value.trim();
-        pendingRegisterPassword = document.getElementById("register-password").value.trim();
-        pendingRegisterId = document.getElementById("register-id").value.trim();
-        if(!pendingRegisterEmail || !pendingRegisterPassword || !pendingRegisterId) return alert("Please fill all required fields first");
-        document.getElementById("email-verification-field").classList.remove("hidden");
-        alert(`6-digit verification code sent (simulated): ${pendingEmailCode}`);
-    })
-
-
-    document.getElementById("submit-register").addEventListener("click", () => {
-        const inputCode = document.getElementById("email-verification-code").value.trim();
-        if(inputCode !== pendingEmailCode) return alert("Wrong verification code");
-        const applyForRole = document.getElementById("apply-for-admin-role").checked;
-        const newPendingAccount = {
-            id: Date.now(),
-            email: pendingRegisterEmail,
-            passwordHash: simpleHash(pendingRegisterPassword),
-            verificationId: pendingRegisterId,
-            verified: false,
-            twoFAEnabled: false,
-            role: "user"
-        };
-        appState.pendingAccounts.push(newPendingAccount);
-        if(applyForRole) {
-            appState.pendingRoleApplications.push({
-                id: Date.now(),
-                email: pendingRegisterEmail,
-                targetRole: "moderator"
-            })
-        }
-        saveAppState();
-        document.getElementById("register-modal").classList.add("hidden");
-        alert("Your registration has been submitted for approval, you will be notified once it is reviewed");
-    })
-
-
-    // New post flow logic
-    document.getElementById("submit-new-post").addEventListener("click", () => {
-        if(!appState.currentUser) return alert("Please login first to post content");
-        pendingPostContent = document.getElementById("new-post-content").value.trim();
-        if(!pendingPostContent) return alert("Please write your post content first");
-        pendingPostApprovalCode = generateRandom6DigitCode();
-        document.getElementById("post-approval-modal").classList.remove("hidden");
-        alert(`6-digit post approval code sent to davidmazeelementdaka@gmail.com (simulated): ${pendingPostApprovalCode}`);
-    })
-
-
-    document.getElementById("confirm-post-approval").addEventListener("click", () => {
-        const inputCode = document.getElementById("post-approval-code").value.trim();
-        if(inputCode !== pendingPostApprovalCode) return alert("Wrong post approval code");
-        const newPendingPost = {
-            id: Date.now(),
-            content: pendingPostContent,
-            authorEmail: appState.currentUser.email
-        };
-        appState.pendingPosts.push(newPendingPost);
-        saveAppState();
-        document.getElementById("post-approval-modal").classList.add("hidden");
-        document.getElementById("new-post-content").value = "";
-        alert("Your post has been submitted to the moderator review queue");
-    })
-
-
-    // Private dock operations
-    document.getElementById("save-journal").addEventListener("click", () => {
-        dockState.journal = document.getElementById("private-journal").value.trim();
-        saveDockState();
-        alert("Private journal saved successfully");
-    })
-
-
-    document.getElementById("add-good-habit").addEventListener("click", () => {
-        const habit = document.getElementById("new-good-habit").value.trim();
-        if(!habit) return alert("Please enter the habit content first");
-        dockState.goodHabits.push(habit);
-        saveDockState();
-        document.getElementById("good-habits-list").innerHTML += `<p>✅ ${habit}</p>`;
-        document.getElementById("new-good-habit").value = "";
-    })
-
-
-    document.getElementById("add-bad-habit").addEventListener("click", () => {
-        const habit = document.getElementById("new-bad-habit").value.trim();
-        if(!habit) return alert("Please enter the habit content first");
-        dockState.badHabits.push(habit);
-        saveDockState();
-        document.getElementById("bad-habits-list").innerHTML += `<p>⏳ ${habit}</p>`;
-        document.getElementById("new-bad-habit").value = "";
-    })
-
-
-    document.getElementById("add-goal").addEventListener("click", () => {
-        const goal = document.getElementById("new-goal").value.trim();
-        if(!goal) return alert("Please enter the goal content first");
-        dockState.goals.push(goal);
-        saveDockState();
-        document.getElementById("goals-list").innerHTML += `<p>📚 ${goal}</p>`;
-        document.getElementById("new-goal").value = "";
-    })
-
-
-    document.getElementById("add-resolution").addEventListener("click", () => {
-        const resolution = document.getElementById("new-resolution").value.trim();
-        if(!resolution) return alert("Please enter the resolution content first");
-        dockState.resolutions.push(resolution);
-        saveDockState();
-        document.getElementById("resolutions-list").innerHTML += `<p>🏃 ${resolution}</p>`;
-        document.getElementById("new-resolution").value = "";
-    })
-
-
-    document.getElementById("save-finances").addEventListener("click", () => {
-        dockState.monthlyIncome = Number(document.getElementById("monthly-income").value) || 0;
-        dockState.totalSavings = Number(document.getElementById("total-savings").value) || 0;
-        saveDockState();
-        document.getElementById("financial-summary").innerHTML = `<p>💸 Monthly balance: ZMW ${dockState.monthlyIncome - dockState.totalSavings}</p>`;
-        alert("Financial data saved successfully");
-    })
-
-
-    // Developer panel operations
-    document.getElementById("add-new-helpline").addEventListener("click", () => {
-        const name = document.getElementById("new-helpline-name").value.trim();
-        const number = document.getElementById("new-helpline-number").value.trim();
-        if(!name || !number) return alert("Please fill both helpline name and number");
-        appState.helplines.push({id: Date.now(), name, number});
-        saveAppState();
-        document.getElementById("new-helpline-name").value = "";
-        document.getElementById("new-helpline-number").value = "";
-        alert("New helpline added successfully");
-    })
-
-
-    document.getElementById("create-new-dev-account").addEventListener("click", () => {
-        if(!appState.currentUser?.isHeadDeveloper) return alert("Only head developer can create new developer accounts");
-        const email = document.getElementById("new-dev-email").value.trim();
-        const password = document.getElementById("new-dev-password").value.trim();
-        if(!email || !password) return alert("Please fill new developer account email and password");
-        const newDevAccount = {
-            id: Date.now(),
-            email,
-            passwordHash: simpleHash(password),
-            role: "developer",
-            verified: true,
-            verificationId: "",
-            twoFAEnabled: false
-        };
-        appState.users.push(newDevAccount);
-        appState.developerAccounts.push({id: Date.now(), email});
-        saveAppState();
-        document.getElementById("new-dev-email").value = "";
-        document.getElementById("new-dev-password").value = "";
-        alert("New developer account created successfully");
-    })
-})
-// Generate random 6-digit verification code
-function generate6DigitCode() {
-  return Math.floor(100000 + Math.random() * 900000).toString()
-}
-
-// Send new verification code, overwrite any old existing code for this email
-export async function send10MinuteVerificationCode(userEmail) {
-  // Generate new 6 digit code
-  const newCode = generate6DigitCode()
-  // Upsert (overwrite) the new code into Supabase, auto set 10 minute expiry
-  const { error: dbError } = await supabase
-    .from('verification_codes')
-    .upsert({
-      user_email: userEmail,
-      six_digit_code: newCode
-    })
-  
-  if (dbError) return { success: false, error: "Failed to save verification code" }
-
-  // Send the code via Resend email
-  const { data, error: emailError } = await resend.emails.send({
-    from: 'Youth Ladder Verification <no-reply@yourzambiaplatform.com>',
-    to: [userEmail],
-    subject: 'Your 6 Digit Verification Code (Expires in 10 Minutes)',
-    html: `
-      <h2>Your Youth Ladder Signup Code</h2>
-      <p>Your 6 digit verification code is: <h1 style="color:#2563eb">${newCode}</h1></p>
-      <p>This code will automatically expire exactly 10 minutes after you requested it, and can only be used once.</p>
-    `
-  })
-
-  if (emailError) return { success: false, error: emailError.message }
-  return { success: true, message: "Verification code sent, 10 minute countdown started" }
-}
-
-// Verify the user submitted code is still valid
-export async function verifyUser6DigitCode(userEmail, submittedCode) {
-  const { data, error } = await supabase
-    .from('verification_codes')
-    .select('*')
-    .eq('user_email', userEmail)
-    .single()
-  
-  if (error) return { success: false, error: "No active verification code found, please request a new one" }
-  
-  // Check if code is expired first
-  if (new Date(data.expires_at) < new Date()) {
-    return { success: false, error: "This verification code has expired, please request a new one" }
-  }
-
-  // Check if code matches
-  if (data.six_digit_code !== submittedCode) {
-    return { success: false, error: "Incorrect 6 digit code, please check your email" }
-  }
-
-  // Delete the used code so it cannot be reused
-  await supabase.from('verification_codes').delete().eq('id', data.id)
-  return { success: true, message: "Verification passed, you can now create your account" }
-}
- 
+  // Refresh whenever login state changes (setTimeout avoids a known supabase-js deadlock)
+  sb.auth.onAuthStateChange(() => setTimeout(refreshData, 0));
+  refreshData();
+});
