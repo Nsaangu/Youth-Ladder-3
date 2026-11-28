@@ -1,6 +1,4 @@
-
-
-<!DOCTYPE html>
+YPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -15,7 +13,8 @@
     <link rel="stylesheet" href="./custom-styles.css">
 </head>
 <body class="bg-gray-50 text-gray-700 min-h-screen scrap-paper">
-    <a href="tel:+260971234567" class="fixed bottom-20 md:bottom-5 right-5 z-40 bg-danger-500 text-white px-4 py-3 rounded-full card-shadow gentle-transition hover:bg-danger-600">
+    <!-- Opens the Support tab, which lists helplines from the database (no hardcoded phone number) -->
+    <a href="#" onclick="switchTab('support'); return false;" class="fixed bottom-20 md:bottom-5 right-5 z-40 bg-danger-500 text-white px-4 py-3 rounded-full card-shadow gentle-transition hover:bg-danger-600">
         <i class="fa fa-phone mr-1"></i> 24/7 Crisis Help
     </a>
     <div class="mobile-bottom-nav">
@@ -55,25 +54,13 @@
 
 
     <!-- All Modal Windows -->
-    <div id="community-key-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4">
-        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-amber-200">
-            <div class="text-center mb-5">
-                <i class="fa fa-key text-4xl text-amber-600 mb-3"></i>
-                <h2 class="text-2xl font-bold text-gray-800">Unlock Youth Ladder Zambia</h2>
-                <p class="text-sm text-gray-500 mt-2">Enter your shared community access code to open the platform</p>
-            </div>
-            <input id="community-secret-key" type="password" placeholder="Enter your community access code" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-amber-500">
-            <button id="unlock-platform" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl transition-all">Unlock Platform</button>
-        </div>
-    </div>
-
 
     <div id="dock-first-setup-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
         <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-green-200">
             <div class="text-center mb-5">
                 <i class="fa fa-user-lock text-4xl text-green-600 mb-3"></i>
                 <h2 class="text-2xl font-bold text-gray-800">Set Your Private Dock Passcode</h2>
-                <p class="text-sm text-gray-500 mt-2">This passcode will lock all your personal offline data, no one else can open it without this code.</p>
+                <p class="text-sm text-gray-500 mt-2">This passcode encrypts all your personal offline data. No one else can open it without this code, and it cannot be recovered if you forget it.</p>
             </div>
             <input id="first-dock-key-1" type="password" placeholder="Enter your custom passcode (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-green-500">
             <input id="first-dock-key-2" type="password" placeholder="Confirm your passcode again" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-green-500">
@@ -100,7 +87,7 @@
             <div class="text-center mb-5">
                 <i class="fa fa-exclamation-triangle text-4xl text-red-600 mb-3"></i>
                 <h2 class="text-2xl font-bold text-gray-800">Private Dock Notice</h2>
-                <p class="text-sm text-gray-600 mt-2 leading-relaxed">All data stored in this private dock is 100% offline, saved only on your device, never uploaded to any server. If you clear your browser storage, all your private data will be permanently lost.</p>
+                <p class="text-sm text-gray-600 mt-2 leading-relaxed">Everything in this private dock is encrypted and saved only on this device. It is never uploaded to any server. If you forget your passcode, or clear your browser storage, your private data will be permanently lost.</p>
             </div>
             <button id="accept-dock-warning" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-all">I Understand, Enter My Private Dock</button>
         </div>
@@ -114,10 +101,7 @@
                 <button class="close-modal text-gray-400 text-2xl">&times;</button>
             </div>
             <input id="login-email" type="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-purple-500">
-            <input id="login-password" type="password" placeholder="Your account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-purple-500">
-            <div id="2fa-field" class="hidden mb-3">
-                <input id="login-2fa-code" type="text" placeholder="Enter your 6-digit 2FA code" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-purple-500">
-            </div>
+            <input id="login-password" type="password" placeholder="Your account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-purple-500">
             <button id="submit-login" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-xl transition-all">Login</button>
         </div>
     </div>
@@ -144,29 +128,19 @@
                 <button class="close-modal text-gray-400 text-2xl">&times;</button>
             </div>
             <input id="register-email" type="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
-            <input id="register-password" type="password" placeholder="Set your account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
-            <input id="register-id" type="text" placeholder="Your national ID number" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
+            <input id="register-password" type="password" placeholder="Set your account password (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
             <label class="flex items-center gap-2 mb-3 text-sm text-gray-600">
-                <input type="checkbox" id="apply-for-admin-role"> I want to apply for admin/moderator role
+                <input type="checkbox" id="apply-for-admin-role" onchange="document.getElementById('register-id-wrap').classList.toggle('hidden', !this.checked)"> I want to apply for the moderator role
             </label>
+            <!-- Only shown when applying for a role. Avoid collecting national ID numbers: ask for an organisation or referee instead. -->
+            <div id="register-id-wrap" class="hidden mb-3">
+                <input id="register-id" type="text" placeholder="Organisation or referee we can contact" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
+            </div>
             <button id="send-verification-code" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 rounded-xl mb-3 transition-all">Send 6-digit Email Verification Code</button>
             <div id="email-verification-field" class="hidden mb-3">
-                <input id="email-verification-code" type="text" placeholder="Enter the 6-digit code you received" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
+                <input id="email-verification-code" type="text" inputmode="numeric" maxlength="6" placeholder="Enter the 6-digit code you received" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
             </div>
-            <button id="submit-register" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition-all">Submit Registration for Approval</button>
-        </div>
-    </div>
-
-
-    <div id="post-approval-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
-        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
-            <div class="text-center mb-5">
-                <i class="fa fa-check-circle text-4xl text-green-600 mb-3"></i>
-                <h2 class="text-2xl font-bold text-gray-800">Post Submitted</h2>
-                <p class="text-sm text-gray-500 mt-2">A 6-digit approval code has been sent to davidmazeelementdaka@gmail.com, enter it below to publish your post</p>
-            </div>
-            <input id="post-approval-code" type="text" placeholder="Enter 6-digit post approval code" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-green-500">
-            <button id="confirm-post-approval" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition-all">Publish Post</button>
+            <button id="submit-register" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition-all">Verify &amp; Create Account</button>
         </div>
     </div>
 
@@ -176,8 +150,9 @@
         <div id="tab-feed" class="app-tab">
             <h2 class="text-2xl font-bold text-gray-800 mb-4">Community Discussion Feed</h2>
             <div class="bg-white rounded-xl p-4 shadow-md mb-4">
-                <textarea id="new-post-content" placeholder="Share your thoughts, experiences or questions with the Zambian youth community..." class="w-full border rounded-lg p-3 mb-3 h-24"></textarea>
+                <textarea id="new-post-content" maxlength="2000" placeholder="Share your thoughts, experiences or questions with the Zambian youth community..." class="w-full border rounded-lg p-3 mb-3 h-24"></textarea>
                 <button id="submit-new-post" class="bg-amber-600 text-white px-4 py-2 rounded-lg font-bold">Post to Community</button>
+                <p class="text-xs text-gray-400 mt-2">Posts are reviewed by a moderator before they appear.</p>
             </div>
             <div id="published-posts" class="space-y-4">
                 <div class="bg-white rounded-xl p-4 shadow-md">
@@ -264,7 +239,7 @@
             <h2 class="text-2xl font-bold text-gray-800 mb-4">Administrator Dashboard</h2>
             <div class="bg-white rounded-xl p-4 shadow-md space-y-4">
                 <div class="p-4 bg-purple-50 rounded-lg">
-                    <h3 class="font-bold text-purple-800">Pending New Account Approvals</h3>
+                    <h3 class="font-bold text-purple-800">Accounts</h3>
                     <div id="admin-pending-accounts" class="mt-3 space-y-3"></div>
                 </div>
                 <div class="p-4 bg-blue-50 rounded-lg">
@@ -291,11 +266,11 @@
                     </div>
                 </div>
                 <div class="p-4 bg-purple-50 rounded-lg">
-                    <h3 class="font-bold text-purple-800">Create New Developer Account</h3>
+                    <h3 class="font-bold text-purple-800">Add a Developer</h3>
+                    <p class="text-sm text-gray-600 mt-2">The person must register and verify their email first. Only the head developer can do this.</p>
                     <div class="mt-3 space-y-3">
-                        <input id="new-dev-email" type="email" placeholder="New developer account email" class="w-full border rounded-lg p-3">
-                        <input id="new-dev-password" type="password" placeholder="New developer account password" class="w-full border rounded-lg p-3">
-                        <button id="create-new-dev-account" class="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold">Create New Developer Account</button>
+                        <input id="new-dev-email" type="email" placeholder="Email of a registered user" class="w-full border rounded-lg p-3">
+                        <button id="create-new-dev-account" class="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold">Give Developer Access</button>
                     </div>
                 </div>
                 <div class="p-4 bg-red-50 rounded-lg">
@@ -311,7 +286,8 @@
     </main>
 
 
+    <!-- Supabase client (must load before app-logic.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
     <script src="./app-logic.js"></script>
 </body>
 </html>
- 
