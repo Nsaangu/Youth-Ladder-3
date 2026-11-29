@@ -1,4 +1,4 @@
-/ ============================================================
+// ============================================================
 // Youth Ladder Zambia: dock.js  (Private Dock)
 // Everything here stays on the device, encrypted with the person's passcode.
 // Needs (optional) fx.js for fireworks and dock-visuals.js for graphs and calendar.
