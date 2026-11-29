@@ -9,6 +9,6 @@
 // NEVER put the secret key (sb_secret_...) or the service_role key in this file.
 // ============================================================
 window.YL_CONFIG = {
-  SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co",
-  SUPABASE_ANON_KEY: "YOUR-PUBLISHABLE-KEY",
+  SUPABASE_URL: "https://styjillgiyrvxwogsqqs.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_8MulKytagYjt5y2lmjGBww_4TTj1MW3",
 };
