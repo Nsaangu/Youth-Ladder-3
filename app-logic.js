@@ -1,13 +1,13 @@
 // ============================================================
-// Youth Ladder Zambia: app-logic.js (Supabase version)
-//
-// Needs this tag in index.html BEFORE app-logic.js:
-//   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+// Youth Ladder Zambia: app-logic.js
+// Accounts, community feed, moderation, developer tools, account deletion.
+// The private dock lives in dock.js. Your Supabase keys live in config.js.
 // ============================================================
 
-const SUPABASE_URL = "https://styjillgiyrvxwogsqqs.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_8MulKytagYjt5y2lmjGBww_4TTj1MW3"; // public by design; RLS protects the data. NEVER put the service_role key here.
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.YL_CONFIG || {};
+const configured = !!SUPABASE_URL && !!SUPABASE_ANON_KEY &&
+  !SUPABASE_URL.includes("YOUR-") && !SUPABASE_ANON_KEY.includes("YOUR-");
+const sb = configured && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 // ---------- Small helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,9 @@ const hide = (id) => $(id)?.classList.add("hidden");
 const setHTML = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const friendly = (err) => /fetch|network|timeout/i.test(err?.message || "")
+  ? "Could not reach the server. Check your internet connection."
+  : (err?.message || "Something went wrong");
 const STAFF = ["moderator", "admin", "developer"];
 
 const state = { profile: null, helplines: [], published: [], pending: [], roleApps: [], developers: [] };
@@ -37,28 +40,33 @@ async function loadProfile() {
 }
 
 async function refreshData() {
-  await loadProfile();
-  const queries = [
-    sb.from("helplines").select("id,name,number").order("id"),
-    sb.from("posts").select("id,content,created_at").eq("status", "published")
-      .order("created_at", { ascending: false }).limit(100),
-  ];
-  if (isStaff()) {
-    queries.push(sb.from("posts").select("id,content,created_at").eq("status", "pending").order("created_at"));
+  if (!sb) return;
+  try {
+    await loadProfile();
+    const queries = [
+      sb.from("helplines").select("id,name,number").order("id"),
+      sb.from("posts").select("id,content,created_at").eq("status", "published")
+        .order("created_at", { ascending: false }).limit(100),
+    ];
+    if (isStaff()) {
+      queries.push(sb.from("posts").select("id,content,created_at").eq("status", "pending").order("created_at"));
+    }
+    if (role() === "developer") {
+      queries.push(sb.from("role_applications").select("id,target_role,verification_id,profiles(email)")
+        .eq("status", "pending").order("created_at"));
+      queries.push(sb.from("profiles").select("id,email").eq("role", "developer"));
+    }
+    const res = await Promise.all(queries);
+    state.helplines = res[0].data || [];
+    state.published = res[1].data || [];
+    state.pending = isStaff() ? (res[2].data || []) : [];
+    state.roleApps = role() === "developer" ? (res[3].data || []) : [];
+    state.developers = role() === "developer" ? (res[4].data || []) : [];
+    updateRoleUI();
+    render();
+  } catch (err) {
+    console.error("Could not refresh data:", err);
   }
-  if (role() === "developer") {
-    queries.push(sb.from("role_applications").select("id,target_role,verification_id,profiles(email)")
-      .eq("status", "pending").order("created_at"));
-    queries.push(sb.from("profiles").select("id,email").eq("role", "developer"));
-  }
-  const res = await Promise.all(queries);
-  state.helplines = res[0].data || [];
-  state.published = res[1].data || [];
-  state.pending = isStaff() ? (res[2].data || []) : [];
-  state.roleApps = role() === "developer" ? (res[3].data || []) : [];
-  state.developers = role() === "developer" ? (res[4].data || []) : [];
-  updateRoleUI();
-  render();
 }
 
 // ---------- UI ----------
@@ -116,7 +124,7 @@ function render() {
   setHTML("dev-pending-role-applications", state.roleApps.map((app) => `
     <div class="p-3 bg-white rounded-lg border">
       <p class="text-gray-700">${esc(app.profiles?.email)} applied for ${esc(app.target_role)} role</p>
-      <p class="text-xs text-gray-400 mt-1">ID: ${esc(app.verification_id || "not given")}</p>
+      <p class="text-xs text-gray-400 mt-1">Reference: ${esc(app.verification_id || "not given")}</p>
       <div class="flex gap-2 mt-2">
         <button onclick="approveRoleApplication(${Number(app.id)})" class="text-sm bg-green-500 text-white px-3 py-1 rounded">Approve</button>
         <button onclick="rejectRoleApplication(${Number(app.id)})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
@@ -129,8 +137,10 @@ function switchTab(tabName) {
   $(`tab-${tabName}`)?.classList.remove("hidden");
 }
 function openRoleLogin() { show("role-login-modal"); }
+
 async function logout() {
-  await sb.auth.signOut();
+  await window.dockApi?.lock("", { force: true });   // never leave the private dock open after logout
+  if (sb) await sb.auth.signOut();
   state.profile = null;
   await refreshData();
   switchTab("feed");
@@ -139,7 +149,7 @@ async function logout() {
 // ---------- Actions that change data (the SERVER decides if they are allowed) ----------
 async function run(request, okMessage) {
   const { error } = await request;
-  if (error) { alert("That action was not allowed or failed: " + error.message); return false; }
+  if (error) { alert("That action was not allowed or failed: " + friendly(error)); return false; }
   if (okMessage) alert(okMessage);
   await refreshData();
   return true;
@@ -153,168 +163,87 @@ window.removeDeveloper = (id) =>
   confirm("Remove this developer's access?") && run(sb.rpc("set_user_role", { target_id: id, new_role: "user" }));
 
 // ============================================================
-// PRIVATE DOCK: encrypted on this device (AES-GCM, key from your passcode)
-// Forgetting the passcode means the data cannot be recovered.
+// Delete accounts (the server enforces who may do it; see delete-user.sql)
 // ============================================================
-const DOCK_STORE = "ylz-dock-encrypted";
-const emptyDock = () => ({ journal: "", goodHabits: [], badHabits: [], goals: [], resolutions: [], monthlyIncome: 0, totalSavings: 0 });
-let dockState = emptyDock();
-let dockKey = null;
-let dockSalt = null;
-const hasDockPasscode = () => !!localStorage.getItem(DOCK_STORE);
-
-function toB64(buf) {
-  const bytes = new Uint8Array(buf); let s = "";
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-  return btoa(s);
-}
-const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-async function deriveKey(passcode, salt) {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passcode), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
-    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+function canDelete(target) {
+  if (!state.profile || target.id === state.profile.id || target.is_head_developer) return false;
+  if (role() === "developer") return target.role !== "developer" || !!state.profile.is_head_developer;
+  if (role() === "admin") return ["user", "moderator"].includes(target.role);
+  return false;
 }
 
-async function persistDock() {
-  if (!dockKey) return;
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, dockKey,
-    new TextEncoder().encode(JSON.stringify(dockState)));
-  localStorage.setItem(DOCK_STORE, JSON.stringify({ salt: toB64(dockSalt), iv: toB64(iv), data: toB64(data) }));
+async function searchUsers() {
+  const term = $("user-search-input")?.value.trim() || "";
+  if (term.length < 3) return alert("Type at least 3 letters of the email");
+  const safe = term.replace(/[%_\\]/g, "\\$&");
+  const { data, error } = await sb.from("profiles")
+    .select("id,email,role,is_head_developer")
+    .ilike("email", `%${safe}%`).order("email").limit(20);
+  if (error) return alert("Search failed: " + friendly(error));
+  setHTML("user-search-results", (data || []).map((u) => `
+    <div class="p-3 bg-white rounded-lg border flex justify-between items-center">
+      <div>
+        <p class="text-gray-700 break-all">${esc(u.email)}</p>
+        <p class="text-xs text-gray-400">${esc(u.role)}</p>
+      </div>
+      ${canDelete(u) ? `<button onclick="adminDeleteUser('${esc(u.id)}')" class="text-red-500 ml-2"><i class="fa fa-trash"></i> Delete</button>` : ""}
+    </div>`).join("") || `<p class="text-sm text-gray-500">No users found.</p>`);
 }
 
-async function unlockDockWith(passcode) {
-  try {
-    const blob = JSON.parse(localStorage.getItem(DOCK_STORE));
-    const salt = fromB64(blob.salt);
-    const key = await deriveKey(passcode, salt);
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(blob.iv) }, key, fromB64(blob.data));
-    dockState = { ...emptyDock(), ...JSON.parse(new TextDecoder().decode(plain)) };
-    dockKey = key; dockSalt = salt;
-    return true;
-  } catch { return false; }
-}
+window.adminDeleteUser = async (id) => {
+  if (!confirm("Permanently delete this user, all their posts and their details? This cannot be undone.")) return;
+  const reason = prompt("Reason for deleting (saved in the audit log). Do not include personal details:", "");
+  if (reason === null) return;
+  const ok = await run(sb.rpc("admin_delete_user", { target_id: id, reason }), "User deleted.");
+  if (ok) searchUsers();
+};
 
-function renderDock() {
-  const setVal = (id, v) => { const el = $(id); if (el) el.value = v; };
-  setVal("private-journal", dockState.journal);
-  setVal("monthly-income", dockState.monthlyIncome);
-  setVal("total-savings", dockState.totalSavings);
-  setHTML("good-habits-list", dockState.goodHabits.map((h) => `<p>✅ ${esc(h)}</p>`).join(""));
-  setHTML("bad-habits-list", dockState.badHabits.map((h) => `<p>⏳ ${esc(h)}</p>`).join(""));
-  setHTML("goals-list", dockState.goals.map((h) => `<p>📚 ${esc(h)}</p>`).join(""));
-  setHTML("resolutions-list", dockState.resolutions.map((h) => `<p>🏃 ${esc(h)}</p>`).join(""));
-  // Kept from the original: income minus total savings. Check this is the figure you want.
-  setHTML("financial-summary", `<p>💸 Monthly balance: ZMW ${Number(dockState.monthlyIncome) - Number(dockState.totalSavings)}</p>`);
-}
-
-function enterDock() { switchTab("dock"); renderDock(); }
-
-function openDock() {
-  if (!hasDockPasscode()) return show("dock-first-setup-modal");
-  if (localStorage.getItem("dock-notice-accepted") !== "true") return show("dock-warning-modal");
-  if (dockKey) return enterDock();
-  show("dock-unlock-modal");
-}
-
-async function addDockItem(inputId, listKey) {
-  const el = $(inputId);
-  const value = el.value.trim();
-  if (!value) return alert("Please enter some content first");
-  if (!dockKey) return alert("Please unlock your private dock first");
-  dockState[listKey].push(value);
-  await persistDock();
-  el.value = "";
-  renderDock();
+async function deleteMyAccount() {
+  if (!state.profile) return;
+  const typed = prompt("This permanently deletes your account, your posts and your details.\nType DELETE to confirm.");
+  if (typed !== "DELETE") return;
+  const { error } = await sb.rpc("delete_my_account");
+  if (error) return alert("Could not delete your account: " + friendly(error));
+  await window.dockApi?.lock("", { force: true });
+  if (window.dockApi?.exists() && confirm("Also erase your private dock from this device?")) window.dockApi.erase();
+  await sb.auth.signOut({ scope: "local" });
+  state.profile = null;
+  await refreshData();
+  switchTab("feed");
+  alert("Your account has been deleted.");
 }
 
 // ============================================================
 // Wire up buttons
 // ============================================================
 document.addEventListener("DOMContentLoaded", () => {
-  // The old "shared access code" was checked in the browser, so anyone could bypass it.
-  // Real access control now comes from logging in (see the database policies).
-  hide("community-key-modal");
+  hide("community-key-modal");   // the old browser-side access code is gone; login is the real gate
 
-  // Close buttons
   document.querySelectorAll(".close-modal").forEach((btn) =>
     btn.addEventListener("click", (e) => e.target.closest(".fixed")?.classList.add("hidden")));
 
-  // Open modals
   on("open-login-btn", () => show("login-modal"));
   on("open-register-btn", () => show("register-modal"));
 
-  // ----- Private dock -----
-  on("confirm-first-dock-key", async () => {
-    const key1 = $("first-dock-key-1").value.trim();
-    const key2 = $("first-dock-key-2").value.trim();
-    if (key1.length < 8) return alert("Your private dock passcode must be at least 8 characters long");
-    if (key1 !== key2) return alert("The two passcodes do not match, please re-enter");
-    dockSalt = crypto.getRandomValues(new Uint8Array(16));
-    dockKey = await deriveKey(key1, dockSalt);
-    dockState = emptyDock();
-    // Move any old unencrypted data from the previous version into the encrypted dock
-    try {
-      const legacy = localStorage.getItem("ylz-private-dock");
-      if (legacy) dockState = { ...emptyDock(), ...JSON.parse(legacy) };
-    } catch { /* ignore broken legacy data */ }
-    await persistDock();
-    localStorage.removeItem("ylz-private-dock");
-    localStorage.removeItem("user-dock-passcode-set");
-    $("first-dock-key-1").value = ""; $("first-dock-key-2").value = "";
-    hide("dock-first-setup-modal");
-    alert("Your private dock passcode is set. Please remember it: it cannot be recovered.");
-    openDock();
-  });
+  if (!sb) {
+    console.error("Supabase is not configured: check config.js and the Supabase script tag in index.html.");
+    alert("This site is not fully set up yet (missing Supabase settings). Please tell the site owner.");
+    return;
+  }
 
-  on("accept-dock-warning", () => {
-    localStorage.setItem("dock-notice-accepted", "true");
-    hide("dock-warning-modal");
-    openDock();
-  });
-
-  on("unlock-dock", async () => {
-    const input = $("dock-unlock-key").value.trim();
-    if (!(await unlockDockWith(input))) return alert("Wrong passcode, please try again");
-    $("dock-unlock-key").value = "";
-    hide("dock-unlock-modal");
-    enterDock();
-  });
-
-  on("save-journal", async () => {
-    if (!dockKey) return alert("Please unlock your private dock first");
-    dockState.journal = $("private-journal").value.trim();
-    await persistDock();
-    alert("Private journal saved successfully");
-  });
-  on("add-good-habit", () => addDockItem("new-good-habit", "goodHabits"));
-  on("add-bad-habit", () => addDockItem("new-bad-habit", "badHabits"));
-  on("add-goal", () => addDockItem("new-goal", "goals"));
-  on("add-resolution", () => addDockItem("new-resolution", "resolutions"));
-  on("save-finances", async () => {
-    if (!dockKey) return alert("Please unlock your private dock first");
-    dockState.monthlyIncome = Number($("monthly-income").value) || 0;
-    dockState.totalSavings = Number($("total-savings").value) || 0;
-    await persistDock();
-    renderDock();
-    alert("Financial data saved successfully");
-  });
-
-  // ----- Register: email code is sent and checked by Supabase on the server -----
+  // ----- Register: the email code is sent and checked by Supabase on the server -----
   on("send-verification-code", async () => {
     const email = $("register-email").value.trim().toLowerCase();
     const password = $("register-password").value;
-    const verificationId = $("register-id")?.value.trim() || "";
+    const reference = $("register-id")?.value.trim() || "";
     const applying = !!$("apply-for-admin-role")?.checked;
     if (!email || !password) return alert("Please enter your email and a password");
     if (password.length < 8) return alert("Your password must be at least 8 characters long");
-    if (applying && !verificationId) return alert("Please enter your verification ID to apply for a role");
+    if (applying && !reference) return alert("Please fill in the reference field to apply for a role");
     const { error } = await sb.auth.signUp({ email, password });
-    if (error) return alert("Could not send the code: " + error.message);
+    if (error) return alert("Could not send the code: " + friendly(error));
     pendingRegisterEmail = email;
-    pendingRegisterId = verificationId;
+    pendingRegisterId = reference;
     pendingApplyForRole = applying;
     show("email-verification-field");
     alert("We emailed a 6-digit code to " + email + ". Enter it below to finish. Check your spam folder too.");
@@ -329,11 +258,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const { error: appError } = await sb.from("role_applications").insert({
         user_id: data.user.id, target_role: "moderator", verification_id: pendingRegisterId,
       });
-      if (appError) alert("Your account is verified, but the role application failed: " + appError.message);
+      if (appError) alert("Your account is verified, but the role application failed: " + friendly(appError));
     }
+    const applied = pendingApplyForRole;
     pendingRegisterEmail = null;
     hide("register-modal");
-    alert("Your email is verified and you are logged in." + (pendingApplyForRole ? " Your role application is waiting for review." : ""));
+    alert("Your email is verified and you are logged in." + (applied ? " Your role application is waiting for review." : ""));
   });
 
   // ----- Login -----
@@ -342,6 +272,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const password = $("login-password").value;
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) {
+      if (/fetch|network|timeout/i.test(error.message)) return alert(friendly(error));
       return alert(/not confirmed/i.test(error.message)
         ? "Please verify your email first: register again to get a new code."
         : "Wrong email or password");
@@ -353,7 +284,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const email = $("role-login-email").value.trim().toLowerCase();
     const password = $("role-login-password").value;
     const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) return alert("Invalid credentials");
+    if (error) return alert(/fetch|network|timeout/i.test(error.message) ? friendly(error) : "Invalid credentials");
     await loadProfile();
     if (!isStaff()) {
       await sb.auth.signOut();
@@ -377,6 +308,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // ----- Admin: user search -----
+  $("user-search-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") searchUsers(); });
+
   // ----- Developer panel -----
   on("add-new-helpline", async () => {
     const name = $("new-helpline-name").value.trim();
@@ -386,8 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (ok) { $("new-helpline-name").value = ""; $("new-helpline-number").value = ""; }
   });
 
-  // Developers can no longer be "created" with a password in the browser.
-  // The person registers normally, then the head developer promotes them here by email.
+  // Developers are promoted by email: the person registers normally first.
   on("create-new-dev-account", async () => {
     if (!state.profile?.is_head_developer) return alert("Only the head developer can add developers");
     const email = $("new-dev-email").value.trim().toLowerCase();
