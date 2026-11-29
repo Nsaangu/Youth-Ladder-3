@@ -263,6 +263,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applied = pendingApplyForRole;
     pendingRegisterEmail = null;
     hide("register-modal");
+    window.fx?.pageFlip();
     alert("Your email is verified and you are logged in." + (applied ? " Your role application is waiting for review." : ""));
   });
 
@@ -278,6 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
         : "Wrong email or password");
     }
     hide("login-modal");
+    window.fx?.pageFlip();   // page-turn animation and sound
   });
 
   on("submit-role-login", async () => {
@@ -292,6 +294,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return alert("This account does not have moderator, admin or developer access");
     }
     hide("role-login-modal");
+    window.fx?.pageFlip();
     await refreshData();
   });
 
