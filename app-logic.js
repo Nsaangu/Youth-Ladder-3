@@ -5,8 +5,8 @@
 //   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 // ============================================================
 
-const SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co";
-const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY"; // public by design; RLS protects the data. NEVER put the service_role key here.
+const SUPABASE_URL = "https://styjillgiyrvxwogsqqs.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_8MulKytagYjt5y2lmjGBww_4TTj1MW3"; // public by design; RLS protects the data. NEVER put the service_role key here.
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ---------- Small helpers ----------
