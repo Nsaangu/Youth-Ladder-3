@@ -55,9 +55,14 @@
   function draw() {
     const root = $("money-root");
     if (!root || !fin) return;
-    const page = FM.pages[cur.page] || FM.pages.home;
-    const body = page(cur.params || {});
-    root.replaceChildren(topbar(), body);
+    try {
+      const page = FM.pages[cur.page] || FM.pages.home;
+      const body = page(cur.params || {});
+      root.replaceChildren(topbar(), body);
+    } catch (err) {
+      console.error("Money Manager could not show this page:", err);
+      root.replaceChildren(h("div", { class: "fm-card" }, h("b", {}, "Something went wrong showing this page."), h("p", { class: "fm-note" }, "Your data is safe. Please go back, or refresh the page."), btn("Go to Home", FM.home)));
+    }
   }
   FM.go = (page, params = {}) => { stack.push(cur); cur = { page, params }; draw(); window.scrollTo?.(0, 0); };
   FM.swap = (page, params = {}) => { cur = { page, params }; draw(); };
@@ -374,7 +379,7 @@
 
   // ---------- opening and closing (works with the private dock) ----------
   function start() {
-    fin = FC.normalize(window.dockApi?.ext.read("finance"));
+    try { fin = FC.normalize(window.dockApi?.ext.read("finance")); } catch (err) { console.error("Could not read money data:", err); fin = FC.empty(); }
     stack.length = 0; cur = { page: "home", params: {} };
     draw();
   }
