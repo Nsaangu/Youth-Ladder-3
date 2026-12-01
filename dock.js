@@ -603,6 +603,7 @@
     setStatus("Unlocked · encrypted on this device");
     bump();
     checkBadMilestones();
+    if (target !== "dock" && !window.FM) toast("The Money Manager files did not load. Please refresh the page, and check the finance files are uploaded.");
     if (target !== "dock") { try { document.dispatchEvent(new CustomEvent("dock:open", { detail: { target } })); } catch { /* ignore */ } }
   }
   function openDock() {
