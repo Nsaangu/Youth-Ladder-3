@@ -20,6 +20,7 @@
   const AWAY_MS = 2 * 60 * 1000;
   const COMMON = new Set(["password", "password1", "12345678", "123456789", "1234567890", "qwertyuiop", "11111111", "00000000", "iloveyou"]);
   const MILESTONES = [21, 30, 60, 90, 120, 180, 270, 365];   // days; then every year
+  const EXT_LIMIT = 1500000;                                  // max size of one add-on's data (characters)
 
   const LISTS = {
     goodHabits:  { box: "good-habits-list", input: "new-good-habit", add: "add-good-habit", icon: "✅", kind: "good" },
@@ -109,11 +110,23 @@
   // ---------- data model ----------
   const emptyDock = () => ({
     schema: SCHEMA, journal: "", goodHabits: [], badHabits: [], goals: [], resolutions: [],
-    incomeMinor: 0, savingsMinor: 0, goalMinor: 0, goalCelebrated: 0, log: [], updatedAt: 0,
+    incomeMinor: 0, savingsMinor: 0, goalMinor: 0, goalCelebrated: 0, log: [], updatedAt: 0, ext: {},
   });
   const toMinor = (n) => (Number.isSafeInteger(n) && n >= 0 && n <= 1e14 ? n : 0);
   const clampInt = (n, lo, hi) => (Number.isInteger(n) ? Math.min(hi, Math.max(lo, n)) : lo);
   const cleanDays = (arr, max) => [...new Set((Array.isArray(arr) ? arr : []).filter(isDateKey))].sort().slice(-max);
+
+  // Add-on data (for example the Money Manager) is kept as-is, but only if it is a sensible size
+  function cleanExt(x) {
+    const out = {};
+    if (x && typeof x === "object" && !Array.isArray(x)) {
+      for (const k of Object.keys(x)) {
+        if (!/^[a-z][a-z0-9_-]{0,31}$/.test(k)) continue;
+        try { if (JSON.stringify(x[k]).length <= EXT_LIMIT) out[k] = x[k]; } catch { /* skip */ }
+      }
+    }
+    return out;
+  }
 
   // Accepts anything (old formats, damaged data) and returns a clean, valid dock.
   function normalize(raw) {
@@ -153,6 +166,7 @@
     const byDay = new Map();
     for (const e of Array.isArray(raw.log) ? raw.log : []) if (isDateKey(e?.d) && toMinor(e?.m) === e.m) byDay.set(e.d, e.m);
     d.log = [...byDay].map(([k, m]) => ({ d: k, m })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-LIMIT.days);
+    d.ext = cleanExt(raw.ext);
     return d;
   }
 
@@ -276,6 +290,7 @@
     for (const cfg of Object.values(LISTS)) $(cfg.box)?.replaceChildren();
     $("financial-summary")?.replaceChildren();
     window.dockVisuals?.clear();
+    try { document.dispatchEvent(new CustomEvent("dock:locked")); } catch { /* no add-ons listening */ }
     setStatus("Locked");
   }
   async function lock(message, opts = {}) {
@@ -290,7 +305,7 @@
     key = salt = data = null; dirty = false;
     clearTimeout(idleTimer); clearTimeout(debounce);
     clearDom();
-    if (!$("tab-dock")?.classList.contains("hidden")) window.switchTab?.("feed");
+    if (["dock", "money"].some((t) => $("tab-" + t) && !$("tab-" + t).classList.contains("hidden"))) window.switchTab?.("feed");
     if (message) toast(message);
   }
   function bump() {
@@ -580,12 +595,15 @@
   }
 
   // ---------- opening ----------
+  let pendingTarget = "dock";
   function enterDock() {
-    window.switchTab?.("dock");
+    const target = pendingTarget; pendingTarget = "dock";
+    window.switchTab?.(target);
     renderAll();
     setStatus("Unlocked · encrypted on this device");
     bump();
     checkBadMilestones();
+    if (target !== "dock") { try { document.dispatchEvent(new CustomEvent("dock:open", { detail: { target } })); } catch { /* ignore */ } }
   }
   function openDock() {
     if (!window.crypto?.subtle) return toast("This browser cannot do the encryption the private dock needs. Try a current browser over https.");
@@ -729,8 +747,23 @@
     });
   }
 
-  window.openDock = openDock;
-  window.dockApi = { open: openDock, lock, exists, erase: wipe };
+  // Add-on storage: separate code keeps its own data inside the same encrypted dock
+  const ext = {
+    isOpen: () => !!(key && data),
+    read: (name) => (key && data ? data.ext[name] : undefined),
+    async write(name, value) {
+      if (!requireOpen() || !/^[a-z][a-z0-9_-]{0,31}$/.test(name)) return false;
+      let size = 0;
+      try { size = JSON.stringify(value).length; } catch { return false; }
+      if (size > EXT_LIMIT) { toast("This section is full. Download a report and delete older entries."); return false; }
+      data.ext[name] = value;
+      await commit();
+      return !saveFailed;
+    },
+  };
+  const openTarget = (target) => { pendingTarget = typeof target === "string" ? target : "dock"; return openDock(); };
+  window.openDock = openTarget;
+  window.dockApi = { open: openTarget, lock, exists, erase: wipe, ext };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
