@@ -12,6 +12,7 @@
     <script src="./tailwind-config.js"></script>
     <link rel="stylesheet" href="./custom-styles.css">
     <link rel="stylesheet" href="./notebook.css">
+    <link rel="stylesheet" href="./finance.css">
 </head>
 <body class="bg-gray-50 text-gray-700 min-h-screen scrap-paper">
     <!-- Opens the Support tab, which lists helplines from the database (no hardcoded phone number) -->
@@ -27,6 +28,9 @@
         </button>
         <button class="text-center text-xs text-amber-700" onclick="openDock()">
             <i class="fa fa-book text-lg block mb-1"></i> My Dock
+        </button>
+        <button class="text-center text-xs text-teal-700" onclick="openDock('money')">
+            <i class="fa fa-money text-lg block mb-1"></i> Money
         </button>
         <button id="mod-nav-btn" class="hidden text-center text-xs text-gray-600" onclick="switchTab('mod')">
             <i class="fa fa-shield text-lg block mb-1"></i> Mod
@@ -246,6 +250,11 @@
         </div>
 
 
+        <div id="tab-money" class="app-tab hidden">
+            <div id="money-root"></div>
+        </div>
+
+
         <div id="tab-mod" class="app-tab hidden">
             <h2 class="text-2xl font-bold text-gray-800 mb-4">Moderator Control Panel</h2>
             <div class="bg-white rounded-xl p-4 shadow-md space-y-4">
@@ -323,6 +332,9 @@
     <script src="./fx.js"></script>
     <script src="./dock-visuals.js"></script>
     <script src="./dock.js"></script>
+    <script src="./finance-core.js"></script>
+    <script src="./finance-ui.js"></script>
+    <script src="./finance-pages.js"></script>
     <script src="./app-logic.js"></script>
 </body>
 </html>
