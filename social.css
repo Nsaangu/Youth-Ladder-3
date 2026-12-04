@@ -1,0 +1,125 @@
+/* ============================================================
+   Youth Ladder Zambia: social.css
+   Emoji profiles printed on ripped, crumpled paper; comments;
+   controls; the floating side bar. Loaded after notebook.css.
+   ============================================================ */
+
+/* ---------- emoji chip: a scrap of paper with three printed emojis ---------- */
+.ep {
+  --tilt: -2deg; --a: 115deg; --b: 28deg; --c: 160deg;
+  --clip: polygon(2% 7%, 11% 2%, 23% 8%, 36% 1%, 50% 7%, 63% 2%, 76% 8%, 89% 3%, 98% 9%, 95% 23%, 99% 38%, 94% 54%, 99% 69%, 95% 85%, 98% 96%, 86% 99%, 73% 93%, 60% 99%, 46% 94%, 33% 99%, 20% 94%, 8% 99%, 3% 91%, 6% 76%, 1% 61%, 5% 45%, 1% 29%, 5% 14%);
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0.6em 0.75em 0.65em; font-size: 1.35rem; line-height: 1; vertical-align: middle; isolation: isolate;
+  transform: rotate(var(--tilt)); filter: drop-shadow(1px 2px 1.5px rgba(60, 40, 10, 0.38));
+}
+.ep.v1 { --tilt: 1.8deg; --a: 72deg; --b: 140deg; --c: 15deg;
+  --clip: polygon(4% 4%, 14% 9%, 26% 2%, 39% 8%, 52% 1%, 66% 7%, 79% 2%, 91% 8%, 97% 3%, 99% 18%, 94% 33%, 98% 49%, 93% 64%, 99% 79%, 95% 93%, 84% 97%, 70% 91%, 57% 98%, 43% 92%, 30% 98%, 17% 92%, 6% 97%, 1% 84%, 5% 68%, 2% 52%, 6% 36%, 1% 20%); }
+.ep.v2 { --tilt: -1.2deg; --a: 100deg; --b: 55deg; --c: 175deg;
+  --clip: polygon(1% 9%, 9% 3%, 21% 9%, 34% 3%, 47% 9%, 60% 2%, 74% 9%, 87% 2%, 99% 7%, 96% 21%, 100% 36%, 95% 51%, 99% 67%, 94% 81%, 99% 94%, 88% 98%, 75% 92%, 62% 99%, 49% 93%, 35% 99%, 22% 93%, 10% 99%, 2% 94%, 5% 79%, 1% 63%, 6% 48%, 2% 32%, 6% 17%); }
+.ep.v3 { --tilt: 2.6deg; --a: 128deg; --b: 8deg; --c: 148deg;
+  --clip: polygon(3% 3%, 13% 8%, 25% 3%, 38% 9%, 51% 2%, 64% 8%, 78% 3%, 90% 9%, 98% 4%, 96% 19%, 99% 34%, 95% 50%, 99% 66%, 96% 82%, 99% 95%, 87% 99%, 72% 94%, 59% 99%, 45% 93%, 32% 99%, 19% 94%, 7% 98%, 2% 90%, 5% 74%, 1% 58%, 5% 42%, 2% 26%, 5% 12%); }
+.ep.sm { font-size: 0.95rem; } .ep.lg { font-size: 2.7rem; } .ep.one { font-size: 1.7rem; padding: 0.5em 0.55em 0.55em; }
+
+/* the paper: torn edge, crease lines (dark + light pairs), fibres and a soft stain */
+.ep-paper {
+  position: absolute; inset: 0; z-index: -1; clip-path: var(--clip);
+  background:
+    linear-gradient(var(--a), transparent 0 33%, rgba(90, 60, 20, 0.17) 33.7%, rgba(255, 255, 255, 0.6) 35.4%, transparent 37.5% 100%),
+    linear-gradient(var(--b), transparent 0 57%, rgba(90, 60, 20, 0.15) 57.7%, rgba(255, 255, 255, 0.55) 59.4%, transparent 61.5% 100%),
+    linear-gradient(var(--c), transparent 0 17%, rgba(90, 60, 20, 0.13) 17.7%, rgba(255, 255, 255, 0.5) 19.4%, transparent 21.5% 100%),
+    radial-gradient(ellipse at 26% 20%, rgba(255, 255, 255, 0.8), transparent 58%),
+    radial-gradient(ellipse at 86% 96%, rgba(130, 95, 40, 0.26), transparent 56%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(170deg, #f8f0de, #eadfc3);
+}
+
+/* the print: ink soaks into the paper, slightly off-register, with a halftone dot texture */
+.ep-g {
+  position: relative; display: inline-block; margin: 0 -0.03em; mix-blend-mode: multiply; opacity: 0.94; filter: saturate(0.82) contrast(1.1);
+  text-shadow: 0.7px 0.5px 0 rgba(255, 0, 110, 0.3), -0.6px -0.5px 0 rgba(0, 170, 255, 0.28);
+  transform: rotate(var(--r, 0deg)) translateY(var(--y, 0));
+}
+.ep-g.g0 { --r: -7deg; --y: 0.05em; } .ep-g.g1 { --r: 3deg; --y: -0.07em; } .ep-g.g2 { --r: -2deg; --y: 0.06em; }
+/* ink dropout and slightly rough edges, only on the emoji shape (filter defined by social.js); small chips stay light */
+.ep.md .ep-g, .ep.lg .ep-g, .ep.one .ep-g { filter: url(#ep-ink) saturate(0.82) contrast(1.1); }
+/* the lighter, fibrous rim you see where paper has been torn */
+.ep::before { content: ""; position: absolute; inset: -2.5px; z-index: -2; clip-path: var(--clip); background: #fffcf3; opacity: 0.95; }
+
+/* beside a post */
+.post-head { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; }
+
+/* ---------- picker ---------- */
+.sc-card { position: relative; background: var(--paper-2, #fffdf6); border: 2px solid rgba(43, 43, 43, 0.85); border-radius: 16px 6px 14px 8px / 8px 14px 6px 16px; box-shadow: 4px 5px 0 rgba(43, 43, 43, 0.14); padding: 1rem; margin-bottom: 1rem; }
+.sc-card > * + * { margin-top: 0.6rem; }
+.sc-card h3 { font-family: "Caveat", cursive; font-size: 1.8rem; line-height: 1.1; }
+.sc-card h4 { font-family: "Caveat", cursive; font-size: 1.35rem; margin-top: 1rem; }
+.sc-big { text-align: center; padding: 0.6rem 0; }
+.sc-note { color: var(--ink-soft, rgba(43, 43, 43, 0.65)); font-size: 0.85rem; }
+.sc-msg { min-height: 1.3rem; font-size: 0.9rem; }
+.sc-slots { display: flex; gap: 0.6rem; justify-content: center; margin: 0.6rem 0; }
+.sc-slot { width: 4.4rem; height: 4.4rem; display: flex; align-items: center; justify-content: center; border: 2px dashed rgba(43, 43, 43, 0.4); border-radius: 12px; background: #fff; font-size: 1.4rem; color: rgba(43, 43, 43, 0.4); padding: 0; }
+.sc-slot.full { border-style: solid; border-color: transparent; background: transparent; }
+.sc-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; }
+.sc-pick { background: none; border: 0; padding: 0.1rem; display: flex; justify-content: center; transition: transform 0.12s ease; }
+.sc-pick:hover { transform: rotate(-4deg) scale(1.08); } .sc-pick:active { transform: scale(0.92); }
+.sc-pick .ep { font-size: 1.15rem; }
+.sc-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.sc-btn { padding: 0.55rem 1rem; font-weight: 700; color: #fff; background: var(--teal, #2ec4b6); border: 2px solid var(--ink, #2b2b2b); border-radius: 12px 6px 12px 6px; box-shadow: 2px 3px 0 var(--ink, #2b2b2b); transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.sc-btn.alt { background: var(--pink, #ff7eb6); } .sc-btn.danger { background: #e11d48; } .sc-btn.small { padding: 0.25rem 0.7rem; font-size: 0.8rem; }
+.sc-btn:active { transform: translate(2px, 3px); box-shadow: none; } .sc-btn[disabled] { opacity: 0.5; }
+.sc-link { background: none; border: 0; color: var(--ink-soft, rgba(43, 43, 43, 0.7)); text-decoration: underline; font-size: 0.85rem; }
+.sc-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+
+/* ---------- comments ---------- */
+.post-extras { margin-top: 0.6rem; }
+.sc-toggle { background: none; border: 2px solid var(--ink, #2b2b2b); border-radius: 999px; padding: 0.25rem 0.8rem; font-size: 0.85rem; box-shadow: 2px 2px 0 var(--ink, #2b2b2b); background: #fff; }
+.sc-toggle:active { transform: translate(2px, 2px); box-shadow: none; }
+.sc-panel { margin-top: 0.6rem; }
+.sc-list { display: flex; flex-direction: column; }
+.sc-comment { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0; border-bottom: 1.5px dotted rgba(43, 43, 43, 0.25); }
+.sc-anon { font-size: 1.2rem; }
+.sc-ctext { flex: 1; min-width: 0; } .sc-ctext p { white-space: pre-wrap; word-break: break-word; } .sc-ctext small { color: var(--ink-soft, rgba(43, 43, 43, 0.6)); font-size: 0.72rem; }
+.sc-x { border: 1.5px solid rgba(43, 43, 43, 0.5); border-radius: 8px; background: #fff; padding: 0.1rem 0.5rem; font-size: 0.75rem; color: #be123c; }
+.sc-form { margin-top: 0.6rem; }
+.sc-input { width: 100%; padding: 0.6rem; border: 2px solid rgba(43, 43, 43, 0.35); border-radius: 10px; background: #fff; font-size: 0.95rem; }
+.sc-input:focus { outline: none; border-color: var(--pink, #ff7eb6); box-shadow: 0 0 0 3px rgba(255, 126, 182, 0.25); }
+
+/* ---------- developer controls ---------- */
+.sc-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.4rem 0; border-bottom: 1.5px dotted rgba(43, 43, 43, 0.2); }
+.sc-seg { display: inline-flex; border: 2px solid var(--ink, #2b2b2b); border-radius: 999px; overflow: hidden; }
+.sc-segbtn { padding: 0.25rem 0.9rem; background: #fff; font-size: 0.85rem; }
+.sc-segbtn.on { background: var(--sun, #ffd166); font-weight: 700; }
+.sc-offlist { display: flex; flex-direction: column; gap: 0.5rem; }
+.sc-offitem { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+
+/* ---------- floating side bar ---------- */
+.fb { position: fixed; left: 6px; top: 40%; z-index: 45; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; pointer-events: none; }
+.fb-toggle {
+  position: relative; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink, #2b2b2b); background: var(--sun, #ffd166);
+  box-shadow: 2px 3px 0 var(--ink, #2b2b2b); font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; pointer-events: auto;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.fb-toggle::before { content: ""; position: absolute; top: -7px; left: 50%; width: 18px; height: 8px; transform: translateX(-50%) rotate(-8deg); background: rgba(255, 126, 182, 0.75); }
+.fb[data-open="true"] .fb-toggle { transform: rotate(90deg) scale(1.12); }
+.fb-items { display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.fb-item {
+  display: flex; align-items: center; gap: 6px; padding: 0; background: none; border: 0; transform-origin: left center;
+  transform: scale(0) rotate(-12deg); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 45ms), opacity 0.2s ease calc(var(--i) * 45ms), visibility 0s linear 0.4s;
+}
+.fb[data-open="true"] .fb-item { transform: scale(1) rotate(0); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 45ms), opacity 0.2s ease calc(var(--i) * 45ms), visibility 0s; }
+.fb-item[hidden] { display: none; }
+.fb-ic {
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; background: var(--paper-2, #fffdf6);
+  border: 2px solid var(--ink, #2b2b2b); border-radius: 12px 6px 12px 6px; box-shadow: 2px 3px 0 var(--ink, #2b2b2b); transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.fb-item:active .fb-ic { transform: translate(2px, 3px); box-shadow: none; }
+.fb-tag {
+  font-family: "Caveat", cursive; font-size: 1.1rem; line-height: 1; padding: 0.2rem 0.55rem; background: #fff3c4; color: var(--ink, #2b2b2b);
+  border: 1.5px solid rgba(43, 43, 43, 0.6); border-radius: 4px 8px 5px 9px; transform: rotate(-2deg); box-shadow: 1px 2px 0 rgba(43, 43, 43, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-item, .fb-toggle { transition: none !important; }
+  .ep, .sc-pick:hover { transform: none !important; }
+}
