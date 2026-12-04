@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="./custom-styles.css">
     <link rel="stylesheet" href="./notebook.css">
     <link rel="stylesheet" href="./finance.css">
+    <link rel="stylesheet" href="./social.css">
 </head>
 <body class="bg-gray-50 text-gray-700 min-h-screen scrap-paper">
     <!-- Opens the Support tab, which lists helplines from the database (no hardcoded phone number) -->
@@ -53,6 +54,7 @@
                 <span id="current-role" class="text-sm text-gray-500 compact-hide"></span>
                 <button onclick="openRoleLogin()" class="px-3 py-1 bg-yellow-100 rounded-lg text-sm">Role Login</button>
                 <button onclick="logout()" class="px-3 py-1 bg-gray-100 rounded-lg text-sm">Logout</button>
+                <button onclick="openProfile()" class="px-3 py-1 bg-yellow-50 rounded-lg text-sm">😊 My emojis</button>
                 <button onclick="deleteMyAccount()" class="px-3 py-1 bg-red-50 text-red-600 rounded-lg text-sm">Delete Account</button>
             </div>
         </div>
@@ -250,6 +252,11 @@
         </div>
 
 
+        <div id="tab-profile" class="app-tab hidden">
+            <div id="profile-root"></div>
+        </div>
+
+
         <div id="tab-money" class="app-tab hidden">
             <div id="money-root"><p id="money-fallback" style="padding:1rem;line-height:1.5">Opening your money manager…<br><small>If this message stays, the Money Manager files did not load. Please check that <b>finance-core.js</b>, <b>finance-ui.js</b>, <b>finance-pages.js</b> and <b>finance.css</b> are uploaded in the same folder as <b>index.html</b>, then refresh the page.</small></p></div>
         </div>
@@ -261,6 +268,10 @@
                 <div class="p-4 bg-yellow-50 rounded-lg">
                     <h3 class="font-bold text-yellow-800">Pending Posts for Review</h3>
                     <div id="mod-pending-posts" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-yellow-50 rounded-lg">
+                    <h3 class="font-bold text-yellow-800">Pending Comments for Review</h3>
+                    <div id="mod-pending-comments" class="mt-3 space-y-3"></div>
                 </div>
                 <div class="p-4 bg-red-50 rounded-lg">
                     <h3 class="font-bold text-red-800">Reported Content Management</h3>
@@ -296,6 +307,7 @@
 
         <div id="tab-dev" class="app-tab hidden">
             <h2 class="text-2xl font-bold text-pink-700 mb-4">Developer Control Panel</h2>
+            <div id="social-controls"></div>
             <div class="bg-white rounded-xl p-4 shadow-md space-y-5">
                 <div class="p-4 bg-pink-50 rounded-lg">
                     <h3 class="font-bold text-pink-800">Manage Public Helplines</h3>
@@ -336,5 +348,7 @@
     <script src="./finance-ui.js"></script>
     <script src="./finance-pages.js"></script>
     <script src="./app-logic.js"></script>
+    <script src="./social.js"></script>
+    <script src="./floatbar.js"></script>
 </body>
 </html>
