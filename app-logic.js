@@ -30,13 +30,16 @@ let pendingApplyForRole = false;
 const role = () => state.profile?.role || null;
 const isStaff = () => STAFF.includes(role());
 
+// Used by social.js and floatbar.js
+window.APP = { get sb() { return sb; }, get state() { return state; }, refresh: () => refreshData(), isStaff: () => isStaff(), role: () => role(), friendly };
+
 // ---------- Load data from the server ----------
 async function loadProfile() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { state.profile = null; return; }
-  const { data } = await sb.from("profiles")
-    .select("id,email,role,is_head_developer").eq("id", session.user.id).single();
-  state.profile = data || null;
+  let r = await sb.from("profiles").select("id,email,role,is_head_developer,is_lead_developer").eq("id", session.user.id).single();
+  if (r.error) r = await sb.from("profiles").select("id,email,role,is_head_developer").eq("id", session.user.id).single();
+  state.profile = r.data || null;
 }
 
 async function refreshData() {
@@ -45,7 +48,7 @@ async function refreshData() {
     await loadProfile();
     const queries = [
       sb.from("helplines").select("id,name,number").order("id"),
-      sb.from("posts").select("id,content,created_at").eq("status", "published")
+      sb.from("posts").select("id,content,created_at,author_emoji").eq("status", "published")
         .order("created_at", { ascending: false }).limit(100),
     ];
     if (isStaff()) {
@@ -57,6 +60,7 @@ async function refreshData() {
       queries.push(sb.from("profiles").select("id,email").eq("role", "developer"));
     }
     const res = await Promise.all(queries);
+    if (res[1].error) res[1] = await sb.from("posts").select("id,content,created_at").eq("status", "published").order("created_at", { ascending: false }).limit(100);
     state.helplines = res[0].data || [];
     state.published = res[1].data || [];
     state.pending = isStaff() ? (res[2].data || []) : [];
@@ -96,9 +100,10 @@ function render() {
 
   setHTML("published-posts", state.profile
     ? state.published.map((post) => `
-      <div class="bg-white rounded-xl p-4 shadow-md">
-        <p class="text-gray-700 whitespace-pre-wrap">${esc(post.content)}</p>
-        <p class="text-xs text-gray-400 mt-2">Community member · ${esc(new Date(post.created_at).toLocaleDateString())}</p>
+      <div class="bg-white rounded-xl p-4 shadow-md" data-post="${Number(post.id)}">
+        <div class="post-head"><span class="post-chip" data-combo="${esc(post.author_emoji || "")}"></span><span class="text-xs text-gray-400"><span class="post-anon">Community member · </span>${esc(new Date(post.created_at).toLocaleDateString())}</span></div>
+        <p class="text-gray-700 whitespace-pre-wrap mt-1">${esc(post.content)}</p>
+        <div class="post-extras"></div>
       </div>`).join("")
     : `<p class="text-gray-500 p-4">Please log in to read and share community posts.</p>`);
 
@@ -130,6 +135,7 @@ function render() {
         <button onclick="rejectRoleApplication(${Number(app.id)})" class="text-sm bg-red-500 text-white px-3 py-1 rounded">Reject</button>
       </div>
     </div>`).join(""));
+  window.social?.afterRender?.();
 }
 
 function switchTab(tabName) {
