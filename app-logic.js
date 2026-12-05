@@ -33,19 +33,85 @@ const isStaff = () => STAFF.includes(role());
 // Used by social.js and floatbar.js
 window.APP = { get sb() { return sb; }, get state() { return state; }, refresh: () => refreshData(), isStaff: () => isStaff(), role: () => role(), friendly };
 
+// ---------- Notices for problems that only happen on some computers ----------
+const notices = new Map();
+function setNotice(key, text) { notices.set(key, text); paintNotices(); }
+function clearNotice(key) { if (notices.delete(key)) paintNotices(); }
+function paintNotices() {
+  let box = $("app-notices");
+  if (!box) { box = document.createElement("div"); box.id = "app-notices"; (document.querySelector("nav") || document.body).after(box); }
+  box.replaceChildren(...[...notices.entries()].map(([key, text]) => {
+    const row = document.createElement("div"); row.className = "app-banner"; row.setAttribute("role", "alert");
+    const p = document.createElement("p"); p.textContent = text;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Dismiss"; b.addEventListener("click", () => clearNotice(key));
+    row.append(p, b); return row;
+  }));
+}
+// A computer clock that is wrong makes a brand-new login look already expired, which signs people out
+// straight after they log in. Laptops and PCs with a wrong clock or time zone are the usual cause.
+// We compare this computer's clock with the time the server stamped on the login.
+let intentionalSignOut = false;
+function checkClock(session) {
+  try {
+    const iat = JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iat;
+    if (!iat) return;
+    const skew = Math.round(Date.now() / 1000 - iat), mins = Math.round(Math.abs(skew) / 60);
+    if (Math.abs(skew) > 120) {
+      setNotice("clock", `This computer's clock is about ${mins >= 90 ? Math.round(mins / 60) + " hour(s)" : mins + " minute(s)"} ${skew > 0 ? "ahead of" : "behind"} the real time. That can sign you out right after you log in. Please turn on "Set time automatically" and "Set time zone automatically" (Windows: Settings, Time & language, Date & time, then Sync now), then reload the page.`);
+    } else clearNotice("clock");
+  } catch { /* not a normal token: ignore */ }
+}
+try { localStorage.setItem("__ylz", "1"); localStorage.removeItem("__ylz"); }
+catch { document.addEventListener("DOMContentLoaded", () => setNotice("storage", "Your browser is blocking site storage, so you will be signed out whenever the page reloads. Please allow cookies and site data for this site, or turn off strict tracking protection for it.")); }
+
 // ---------- Load data from the server ----------
+let profileProblem = false, refreshRun = 0;
+
+// Returns { profile, problem }. It never changes anything by itself, so an older, slower
+// refresh can no longer undo a newer one (that race made people look logged out).
 async function loadProfile() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { state.profile = null; return; }
-  let r = await sb.from("profiles").select("id,email,role,is_head_developer,is_lead_developer").eq("id", session.user.id).single();
-  if (r.error) r = await sb.from("profiles").select("id,email,role,is_head_developer").eq("id", session.user.id).single();
-  state.profile = r.data || null;
+  if (!session) return { profile: null, problem: false };
+  const read = async () => {
+    let r = await sb.from("profiles").select("id,email,role,is_head_developer,is_lead_developer").eq("id", session.user.id).maybeSingle();
+    if (r.error) r = await sb.from("profiles").select("id,email,role,is_head_developer").eq("id", session.user.id).maybeSingle();
+    return r;
+  };
+  let r = await read();
+  if (!r.error && !r.data) { await sb.rpc("ensure_my_profile"); r = await read(); }   // signed up but no profile row yet: create it
+  if (r.data) return { profile: r.data, problem: false };
+  // Signed in, but the profile could not be read. Do NOT pretend the person logged out.
+  const keep = state.profile && state.profile.id === session.user.id ? state.profile : null;
+  return { profile: keep, problem: !keep };
+}
+
+function showAuthProblem(on) {
+  let b = $("auth-problem");
+  if (!on) { b?.classList.add("hidden"); return; }
+  if (!b) {
+    const style = "margin:.5rem .5rem 0 0;padding:.3rem .8rem;border:2px solid #2b2b2b;border-radius:10px;background:#fff";
+    const retry = Object.assign(document.createElement("button"), { type: "button", textContent: "Try again" });
+    const out = Object.assign(document.createElement("button"), { type: "button", textContent: "Log out" });
+    retry.style.cssText = style; out.style.cssText = style;
+    retry.addEventListener("click", () => refreshData());
+    out.addEventListener("click", () => logout());
+    const msg = document.createElement("p");
+    msg.textContent = "You are signed in, but we could not load your profile just now. This is usually a short connection problem.";
+    b = document.createElement("div"); b.id = "auth-problem"; b.setAttribute("role", "alert");
+    b.style.cssText = "margin:.6rem .8rem;padding:.8rem 1rem;border:2px solid #2b2b2b;border-radius:12px;background:#fff3c4;font-size:.9rem";
+    b.append(msg, retry, out);
+    (document.querySelector("nav") || document.body).after(b);
+  }
+  b.classList.remove("hidden");
 }
 
 async function refreshData() {
   if (!sb) return;
+  const run = ++refreshRun;
   try {
-    await loadProfile();
+    const loaded = await loadProfile();
+    if (run !== refreshRun) return;          // a newer refresh has started; let it finish
+    state.profile = loaded.profile; profileProblem = loaded.problem;
     const queries = [
       sb.from("helplines").select("id,name,number").order("id"),
       sb.from("posts").select("id,content,created_at,author_emoji").eq("status", "published")
@@ -60,6 +126,7 @@ async function refreshData() {
       queries.push(sb.from("profiles").select("id,email").eq("role", "developer"));
     }
     const res = await Promise.all(queries);
+    if (run !== refreshRun) return;
     if (res[1].error) res[1] = await sb.from("posts").select("id,content,created_at").eq("status", "published").order("created_at", { ascending: false }).limit(100);
     state.helplines = res[0].data || [];
     state.published = res[1].data || [];
@@ -75,8 +142,10 @@ async function refreshData() {
 
 // ---------- UI ----------
 function updateRoleUI() {
+  showAuthProblem(profileProblem && !state.profile);
   if (!state.profile) {
-    show("auth-buttons"); hide("user-menu");
+    if (profileProblem) hide("auth-buttons"); else show("auth-buttons");
+    hide("user-menu");
     hide("mod-nav-btn"); hide("admin-nav-btn"); hide("dev-nav-btn");
     return;
   }
@@ -146,6 +215,7 @@ function openRoleLogin() { show("role-login-modal"); }
 
 async function logout() {
   await window.dockApi?.lock("", { force: true });   // never leave the private dock open after logout
+  intentionalSignOut = true;
   if (sb) await sb.auth.signOut();
   state.profile = null;
   await refreshData();
@@ -212,6 +282,7 @@ async function deleteMyAccount() {
   if (error) return alert("Could not delete your account: " + friendly(error));
   await window.dockApi?.lock("", { force: true });
   if (window.dockApi?.exists() && confirm("Also erase your private dock from this device?")) window.dockApi.erase();
+  intentionalSignOut = true;
   await sb.auth.signOut({ scope: "local" });
   state.profile = null;
   await refreshData();
@@ -291,14 +362,16 @@ document.addEventListener("DOMContentLoaded", () => {
   on("submit-role-login", async () => {
     const email = $("role-login-email").value.trim().toLowerCase();
     const password = $("role-login-password").value;
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) return alert(/fetch|network|timeout/i.test(error.message) ? friendly(error) : "Invalid credentials");
-    await loadProfile();
-    if (!isStaff()) {
-      await sb.auth.signOut();
-      state.profile = null;
-      return alert("This account does not have moderator, admin or developer access");
-    }
+    // Check the account on a separate, temporary connection so a wrong or non-staff
+    // account never logs the person who is already signed in out.
+    const probe = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "ylz-role-probe" } });
+    const attempt = await probe.auth.signInWithPassword({ email, password });
+    if (attempt.error) return alert(/fetch|network|timeout/i.test(attempt.error.message) ? friendly(attempt.error) : "Invalid credentials");
+    const found = await probe.from("profiles").select("role").eq("id", attempt.data.user.id).maybeSingle();
+    await probe.auth.signOut({ scope: "local" });
+    if (!STAFF.includes(found.data?.role)) return alert("That account does not have moderator, admin or developer access. You are still signed in as before.");
+    const real = await sb.auth.signInWithPassword({ email, password });
+    if (real.error) return alert(friendly(real.error));
     hide("role-login-modal");
     window.fx?.pageFlip();
     await refreshData();
@@ -341,6 +414,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Refresh whenever login state changes (setTimeout avoids a known supabase-js deadlock)
-  sb.auth.onAuthStateChange(() => setTimeout(refreshData, 0));
+  sb.auth.onAuthStateChange((event, session) => {
+    if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) checkClock(session);   // no network calls inside this callback
+    if (event === "SIGNED_IN") clearNotice("signout");
+    if (event === "SIGNED_OUT") {
+      setTimeout(async () => {
+        const { data } = await sb.auth.getSession();       // only a real sign-out counts, not a message from another tab
+        if (!data.session && !intentionalSignOut) setNotice("signout", "You were signed out. Common reasons: this computer's clock is wrong, a browser setting or extension is blocking site storage, or you logged out in another tab. Please log in again.");
+        intentionalSignOut = false;
+      }, 0);
+    }
+    setTimeout(refreshData, 0);
+  });
   refreshData();
 });
