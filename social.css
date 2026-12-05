@@ -123,3 +123,10 @@
   .fb-item, .fb-toggle { transition: none !important; }
   .ep, .sc-pick:hover { transform: none !important; }
 }
+
+/* ---------- notices under the top bar ---------- */
+#app-notices { position: sticky; top: 0; z-index: 44; }
+.app-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.7rem 1rem; background: #fff3c4; border-bottom: 2px dashed var(--ink, #2b2b2b); font-size: 0.9rem; }
+.app-banner p { flex: 1 1 18rem; margin: 0; }
+.app-banner button { padding: 0.25rem 0.8rem; border: 2px solid var(--ink, #2b2b2b); border-radius: 10px; background: #fff; box-shadow: 2px 2px 0 var(--ink, #2b2b2b); font-size: 0.8rem; }
+.app-banner button:active { transform: translate(2px, 2px); box-shadow: none; }
