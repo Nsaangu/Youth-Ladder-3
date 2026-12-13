@@ -1,6 +1,7 @@
 // ============================================================
 // Youth Ladder Zambia: dock-visuals.js
-// Draws the calendar and graphs inside the private dock.
+// Draws the calendar, selected-day summary, goal progress graph,
+// streaks and weekly consistency inside the private dock.
 // It only draws what dock.js hands it; it never stores or sends anything.
 // Exposes: window.dockVisuals = { render, clear }
 // ============================================================
@@ -23,17 +24,17 @@
     return e;
   }
   const dayNum = (k) => { const [y, m, d] = k.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
-  const shortDate = (k) => { const [, m, d] = k.split("-"); return `${d}/${m}`; };
-  const IDS = ["dock-calendar", "dock-streaks", "dock-weekly", "savings-chart"];
+  const IDS = ["dock-calendar", "dock-calendar-day", "dock-goals-progress", "dock-streaks", "dock-weekly"];
 
-  let vm = null, handlers = null, viewMonth = null, selected = "all";
+  let vm = null, handlers = null, viewMonth = null, selected = "all", selectedDay = null;
 
   function render(model, h) {
     vm = model; handlers = h;
-    drawCalendar(); drawStreaks(); drawWeekly(); drawSavings();
+    if (!selectedDay || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)) selectedDay = vm.today;
+    drawCalendar(); drawDaySummary(); drawGoalsProgress(); drawStreaks(); drawWeekly();
   }
   function clear() {
-    vm = null; handlers = null; viewMonth = null; selected = "all";
+    vm = null; handlers = null; viewMonth = null; selected = "all"; selectedDay = null;
     for (const id of IDS) $(id)?.replaceChildren();
   }
   const empty = (msg) => el("p", "text-sm text-gray-400 italic", msg);
@@ -50,16 +51,14 @@
     const checkItems = items.filter((i) => i.kind !== "bad");
     const badItems = items.filter((i) => i.kind === "bad");
 
-    // header: month navigation
     const head = el("div", "cal-head");
     const mk = (label, aria, fn) => { const b = el("button", "cal-nav", label); b.type = "button"; b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
     const shift = (n) => { const d = new Date(viewMonth.y, viewMonth.m + n, 1); viewMonth = { y: d.getFullYear(), m: d.getMonth() }; drawCalendar(); };
     const title = el("strong", "cal-title", new Date(viewMonth.y, viewMonth.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }));
     head.append(mk("‹", "Previous month", () => shift(-1)), title, mk("›", "Next month", () => shift(1)),
-      mk("Today", "Jump to this month", () => { viewMonth = { y: ty, m: tm - 1 }; drawCalendar(); }));
+      mk("Today", "Jump to this month", () => { viewMonth = { y: ty, m: tm - 1 }; selectedDay = vm.today; drawCalendar(); drawDaySummary(); }));
     box.append(head);
 
-    // which habit to look at
     const sel = el("select", "cal-select");
     sel.setAttribute("aria-label", "Choose what the calendar shows");
     const opt = (value, label) => { const o = el("option", "", label); o.value = value; return o; };
@@ -69,21 +68,22 @@
     sel.addEventListener("change", () => { selected = sel.value; drawCalendar(); });
     box.append(sel);
 
-    // grid
     const grid = el("div", "cal-grid");
     for (const d of ["M", "T", "W", "T", "F", "S", "S"]) grid.append(el("div", "cal-dow", d));
     const offset = (new Date(viewMonth.y, viewMonth.m, 1).getDay() + 6) % 7;
     const dim = new Date(viewMonth.y, viewMonth.m + 1, 0).getDate();
     for (let i = 0; i < offset; i++) grid.append(el("div", "cal-empty"));
     const todayN = dayNum(vm.today);
-    const logDays = new Set((vm.savings.log || []).map((e) => e.d));
+    const moneyDays = new Set(vm.moneyDays || []);
+    const journalDays = new Set(vm.journalDates || []);
 
     for (let d = 1; d <= dim; d++) {
       const key = `${viewMonth.y}-${pad(viewMonth.m + 1)}-${pad(d)}`;
       const n = dayNum(key);
       const future = n > todayN;
-      let cls = "cal-day" + (key === vm.today ? " today" : "") + (future ? " future" : "");
-      let label = `${d}`, aria = new Date(viewMonth.y, viewMonth.m, d).toLocaleDateString(undefined, { dateStyle: "full" });
+      let cls = "cal-day" + (key === vm.today ? " today" : "") + (future ? " future" : "") + (!item && key === selectedDay ? " is-selected" : "");
+      const label = `${d}`;
+      let aria = new Date(viewMonth.y, viewMonth.m, d).toLocaleDateString(undefined, { dateStyle: "full" });
       let interactive = false;
 
       if (!item) {
@@ -91,8 +91,11 @@
         if (checkItems.length && done) cls += ` lvl${Math.min(4, Math.ceil((done / checkItems.length) * 4))}`;
         const slipped = badItems.some((i) => i.slips.includes(key));
         if (slipped) cls += " slip";
+        if (journalDays.has(key)) cls += " has-journal";
         aria += done ? `, ${done} check-ins` : "";
         aria += slipped ? ", a slip" : "";
+        aria += journalDays.has(key) ? ", journal entry saved" : "";
+        interactive = !future;
       } else if (item.kind === "bad") {
         if (item.slips.includes(key)) { cls += " slip"; aria += ", slipped"; }
         else if (n >= dayNum(item.startedOn) && !future) { cls += " clean"; aria += ", clean day"; }
@@ -103,19 +106,145 @@
       }
 
       const cell = interactive ? el("button", cls) : el("div", cls);
-      if (interactive) { cell.type = "button"; cell.addEventListener("click", () => handlers.toggleDay(item.id, key)); }
+      if (interactive) {
+        cell.type = "button";
+        cell.addEventListener("click", () => {
+          if (!item) {
+            selectedDay = key;
+            drawCalendar();
+            drawDaySummary();
+          } else {
+            handlers.toggleDay(item.id, key);
+          }
+        });
+      }
       cell.setAttribute("aria-label", aria);
       cell.append(el("span", "cal-num", label));
-      if (logDays.has(key) && !item) cell.append(el("span", "cal-dot", "💰"));
+      if (!item && (journalDays.has(key) || moneyDays.has(key))) {
+        const marks = el("span", "cal-marks");
+        const dayMood = vm.journalMoods?.[key]?.[0];
+        if (journalDays.has(key)) marks.append(el("span", "cal-dot", dayMood || "📓"));
+        if (moneyDays.has(key)) marks.append(el("span", "cal-dot", "💰"));
+        cell.append(marks);
+      }
       grid.append(cell);
     }
     box.append(grid);
 
     const legend = !item
-      ? "Darker days = more habits ticked. ✖ = a slip. 💰 = savings updated. Pick a habit above to edit its days."
+      ? "Tap any day to see check-ins and open its journal. 📓 = journal entry. 💰 = money logged. ✖ = a slip."
       : item.kind === "bad" ? "Green = clean day. ✖ = a slip (the streak restarts the next day)."
       : "Tap a day to tick or untick it. Stamped days build your streak.";
     box.append(el("p", "cal-legend", legend));
+  }
+
+  // ---------- selected day summary (links Calendar <-> Journal) ----------
+  function drawDaySummary() {
+    const box = $("dock-calendar-day"); if (!box || !vm) return;
+    box.replaceChildren();
+    const key = selectedDay || vm.today;
+    const [y, m, d] = key.split("-").map(Number);
+    const nice = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+    const card = el("div", "cal-day-card");
+    const head = el("div", "cal-day-card-head");
+    head.append(el("strong", "", `📌 ${nice}` + (key === vm.today ? " (Today)" : "")));
+    const jBtn = el("button", "cal-nav", vm.journalEntries?.[key] ? "📓 Read / Edit Journal" : "📓 Write Journal");
+    jBtn.type = "button";
+    jBtn.addEventListener("click", () => handlers.openJournal?.(key));
+    head.append(jBtn);
+    card.append(head);
+
+    const moods = vm.journalMoods?.[key] || [];
+    if (moods.length) {
+      const mRow = el("div", "j-entry-moods mt-1");
+      moods.forEach((em) => mRow.append(el("span", "j-mood-pill", em)));
+      card.append(mRow);
+    }
+
+    const doneItems = vm.calendarItems.filter((i) => i.kind !== "bad" && i.days.includes(key));
+    const slippedItems = vm.calendarItems.filter((i) => i.kind === "bad" && i.slips.includes(key));
+    if (doneItems.length) {
+      card.append(el("p", "text-xs text-gray-700 mt-1", "✅ Done: " + doneItems.map((i) => i.name).join(", ")));
+    }
+    if (slippedItems.length) {
+      card.append(el("p", "text-xs text-rose-700 mt-1", "⏳ Slipped: " + slippedItems.map((i) => i.name).join(", ")));
+    }
+    const entry = (vm.journalEntries?.[key] || "").trim();
+    if (entry) {
+      const snippet = entry.length > 140 ? entry.slice(0, 140).trimEnd() + "…" : entry;
+      card.append(el("p", "cal-journal-preview mt-2", `“${snippet}”`));
+    } else if (!doneItems.length && !slippedItems.length && !moods.length) {
+      card.append(el("p", "text-xs text-gray-400 italic mt-1", "No check-ins or journal entry for this day yet."));
+    }
+    box.append(card);
+  }
+
+  // ---------- goal progress graph ----------
+  function drawGoalsProgress() {
+    const box = $("dock-goals-progress"); if (!box || !vm) return;
+    box.replaceChildren();
+    const goals = vm.goalsProgress || [];
+    if (!goals.length) {
+      box.append(empty("No goals yet. Add a Personal Growth Goal or set a Money target to track your progress graph here."));
+      const row = el("div", "flex flex-wrap gap-2 mt-2");
+      const b1 = el("button", "cal-nav", "📚 Add Personal Goal"); b1.type = "button"; b1.addEventListener("click", () => handlers.openSection?.("goals"));
+      const b2 = el("button", "cal-nav", "💰 Open Money Goals"); b2.type = "button"; b2.addEventListener("click", () => handlers.openSection?.("money"));
+      row.append(b1, b2);
+      box.append(row);
+      return;
+    }
+
+    const avgPct = Math.round(goals.reduce((a, g) => a + g.pct, 0) / goals.length);
+    const doneCount = goals.filter((g) => g.done || g.pct >= 100).length;
+    const summary = el("div", "goal-summary-row mb-3");
+    summary.append(
+      el("span", "text-sm font-semibold text-gray-700", `Overall progress: ${avgPct}%`),
+      el("span", "streak-badge", `${doneCount} of ${goals.length} complete`)
+    );
+    box.append(summary);
+
+    // SVG Goal Progress Bar Chart (up to 8 goals cleanly charted)
+    const shown = goals.slice(0, 8);
+    const rowH = 28, top = 8, bottom = 18, left = 112, right = 34, W = 340, H = top + shown.length * rowH + bottom;
+    const chartW = W - left - right;
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "Progress graph toward your goals" });
+
+    // Guide lines at 0%, 50%, 100%
+    for (const mark of [0, 50, 100]) {
+      const x = left + (mark / 100) * chartW;
+      s.append(svg("line", { x1: x, y1: top, x2: x, y2: H - bottom, class: mark === 0 ? "chart-axis" : "chart-ghost" }));
+      s.append(svg("text", { x, y: H - 5, "text-anchor": "middle", class: "chart-label" }, `${mark}%`));
+    }
+
+    shown.forEach((g, idx) => {
+      const y = top + idx * rowH + 4;
+      const barH = 16;
+      const shortName = g.name.length > 16 ? g.name.slice(0, 15).trimEnd() + "…" : g.name;
+      s.append(svg("text", { x: left - 6, y: y + 12, "text-anchor": "end", class: "chart-goal-name" }, shortName));
+      s.append(svg("rect", { x: left, y, width: chartW, height: barH, rx: 6, class: "chart-goal-track" }));
+      const fillW = Math.max(g.pct > 0 ? 6 : 0, (Math.min(100, g.pct) / 100) * chartW);
+      if (fillW > 0) {
+        const cls = g.pct >= 100 ? "chart-goal-fill is-done" : g.category === "money" ? "chart-goal-fill is-money" : "chart-goal-fill";
+        s.append(svg("rect", { x: left, y, width: fillW, height: barH, rx: 6, class: cls }));
+      }
+      s.append(svg("text", { x: left + chartW + 5, y: y + 12, class: "chart-value" }, `${g.pct}%`));
+    });
+    box.append(s);
+
+    // Interactive rows below chart to inspect or jump to that goal's section
+    const list = el("div", "mt-3 space-y-2");
+    for (const g of goals) {
+      const item = el("button", "goal-mini-row");
+      item.type = "button";
+      item.addEventListener("click", () => handlers.openSection?.(g.section));
+      const icon = g.category === "money" ? "💰" : (g.done || g.pct >= 100 ? "✅" : "📚");
+      const leftTxt = el("span", "goal-mini-name", `${icon} ${g.name}`);
+      const rightTxt = el("span", "goal-mini-meta", g.detail ? `${g.detail} · ${g.pct}%` : `${g.pct}%`);
+      item.append(leftTxt, rightTxt);
+      list.append(item);
+    }
+    box.append(list);
   }
 
   // ---------- streak and milestone bars ----------
@@ -159,52 +288,6 @@
       s.append(svg("text", { x: x + width / 2, y: H - 8, "text-anchor": "middle", class: "chart-label" }, w.label));
     });
     box.append(s, el("p", "cal-legend", "Filled bars = check-ins. Dotted outlines = what was possible that week."));
-  }
-
-  // ---------- savings line chart ----------
-  function drawSavings() {
-    const box = $("savings-chart"); if (!box || !vm) return;
-    box.replaceChildren();
-    const { log, goal, current } = vm.savings;
-    const fmt = handlers.fmt;
-    if (goal > 0) {
-      const pct = Math.min(100, Math.round((current / goal) * 100));
-      const label = el("p", "text-sm mb-1", `🎯 ${pct}% of your goal: ${fmt(current)} of ${fmt(goal)}`);
-      const track = el("div", "bar-track"); track.setAttribute("role", "progressbar");
-      track.setAttribute("aria-valuemin", "0"); track.setAttribute("aria-valuemax", "100"); track.setAttribute("aria-valuenow", String(pct));
-      const fill = el("div", "bar-fill"); fill.style.width = pct + "%"; track.append(fill);
-      box.append(label, track);
-    }
-    if (log.length < 2) {
-      box.append(el("p", "text-sm text-gray-400 italic mt-2", log.length ? "Save your savings again on another day to see your line grow." : "Save your savings to start your graph."));
-      return;
-    }
-    const W = 320, H = 170, left = 34, right = 10, top = 12, bottom = 24;
-    const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
-    const x0 = dayNum(log[0].d), x1 = dayNum(log[log.length - 1].d);
-    const maxV = Math.max(goal, ...log.map((e) => e.m), 1) * 1.1;
-    const X = (k) => left + ((dayNum(k) - x0) / Math.max(1, x1 - x0)) * (W - left - right);
-    const Y = (v) => H - bottom - (v / maxV) * (H - bottom - top);
-    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "Your savings over time" });
-    s.append(svg("line", { x1: left, y1: H - bottom, x2: W - right, y2: H - bottom, class: "chart-axis" }));
-    s.append(svg("line", { x1: left, y1: top, x2: left, y2: H - bottom, class: "chart-axis" }));
-    s.append(svg("text", { x: left - 4, y: top + 4, "text-anchor": "end", class: "chart-label" }, compact.format(maxV / 1.1 / 100)));
-    s.append(svg("text", { x: left - 4, y: H - bottom, "text-anchor": "end", class: "chart-label" }, "0"));
-    s.append(svg("text", { x: left, y: H - 8, class: "chart-label" }, shortDate(log[0].d)));
-    s.append(svg("text", { x: W - right, y: H - 8, "text-anchor": "end", class: "chart-label" }, shortDate(log[log.length - 1].d)));
-    const pts = log.map((e) => `${X(e.d).toFixed(1)},${Y(e.m).toFixed(1)}`);
-    s.append(svg("polygon", { points: `${X(log[0].d)},${H - bottom} ${pts.join(" ")} ${X(log[log.length - 1].d)},${H - bottom}`, class: "chart-area" }));
-    if (goal > 0) {
-      s.append(svg("line", { x1: left, y1: Y(goal), x2: W - right, y2: Y(goal), class: "chart-goal" }));
-      s.append(svg("text", { x: W - right, y: Y(goal) - 3, "text-anchor": "end", class: "chart-label" }, "Goal"));
-    }
-    s.append(svg("polyline", { points: pts.join(" "), class: "chart-line" }));
-    for (const e of log) {
-      const c = svg("circle", { cx: X(e.d), cy: Y(e.m), r: 3, class: "chart-dot" });
-      c.append(svg("title", {}, `${e.d}: ${fmt(e.m)}`));
-      s.append(c);
-    }
-    box.append(s);
   }
 
   window.dockVisuals = { render, clear };

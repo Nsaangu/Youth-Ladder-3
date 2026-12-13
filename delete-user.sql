@@ -1,10 +1,5 @@
--- ============================================================
--- Youth Ladder Zambia: account deletion
--- Run ONCE in Supabase -> SQL Editor, AFTER supabase-setup.sql.
---
--- Deleting the auth user automatically deletes their profile,
--- posts and role applications (they all cascade from auth.users).
--- ============================================================
+/* Youth Ladder Zambia: Account Deletion & Audit Log
+   Run ONCE in Supabase -> SQL Editor, AFTER supabase-setup.sql. */
 
 -- ---------- Audit log (records WHO deleted WHOM, never the email) ----------
 create table if not exists public.audit_log (

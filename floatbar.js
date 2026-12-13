@@ -7,13 +7,11 @@
   "use strict";
 
   const items = [
-    { icon: "🏠", label: "Community", go: () => window.switchTab?.("feed") },
-    { icon: "🆘", label: "Support", go: () => window.switchTab?.("support") },
-    { icon: "📓", label: "My Dock", go: () => window.openDock?.() },
-    { icon: "💰", label: "Money", go: () => window.openDock?.("money") },
-    { icon: "😊", label: "My emojis", go: () => window.openProfile?.() },
-    { icon: "🔊", label: "Sound", id: "sound", go: () => { window.fx?.setSound?.(!window.fx.soundOn()); paintSound(); }, keepOpen: true },
-    { icon: "⚙️", label: "Controls", dev: true, go: () => window.switchTab?.("dev") },
+    { icon: "🏠", label: "Community", tab: "feed", go: () => window.switchTab?.("feed") },
+    { icon: "🆘", label: "Support", tab: "support", go: () => window.switchTab?.("support") },
+    { icon: "📓", label: "My Dock", tab: "dock", go: () => window.openDock?.() },
+    { icon: "😊", label: "Account", tab: "profile", go: () => window.openProfile?.() },
+    { icon: "⚙️", label: "Controls", tab: "dev", dev: true, go: () => window.switchTab?.("dev") },
   ];
 
   const el = (tag, props = {}, ...kids) => {
@@ -28,19 +26,18 @@
     return e;
   };
 
-  let root, toggle, list;
+  let root, toggle, list, activeTab = "feed";
   const open = () => root.dataset.open === "true";
   function setOpen(on) {
     root.dataset.open = String(on);
     toggle.setAttribute("aria-expanded", String(on));
     toggle.setAttribute("aria-label", on ? "Close quick menu" : "Open quick menu");
     toggle.textContent = on ? "✕" : "✨";
-    if (on) { paintSound(); showDev(); }
+    if (on) { showDev(); syncActive(); }
   }
-  function paintSound() {
-    const b = list.querySelector('[data-id="sound"] .fb-ic'); if (!b) return;
-    const on = window.fx?.soundOn ? window.fx.soundOn() : true;
-    b.textContent = on ? "🔊" : "🔇";
+  function syncActive() {
+    if (!list) return;
+    list.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === activeTab));
   }
   function showDev() {
     const isDev = window.APP?.role?.() === "developer";
@@ -52,8 +49,8 @@
     toggle = el("button", { type: "button", class: "fb-toggle", "aria-expanded": "false", "aria-controls": "fb-items", "aria-label": "Open quick menu", onclick: () => setOpen(!open()) }, "✨");
     list = el("div", { class: "fb-items", id: "fb-items", role: "menu" });
     items.forEach((it, i) => {
-      list.append(el("button", { type: "button", role: "menuitem", class: "fb-item", style: `--i:${i}`, "data-id": it.id || null, "data-dev": it.dev ? "1" : null, hidden: it.dev ? true : null,
-        onclick: () => { it.go(); if (!it.keepOpen) setOpen(false); } },
+      list.append(el("button", { type: "button", role: "menuitem", class: "fb-item" + (it.tab === activeTab ? " is-active" : ""), style: `--i:${i}`, "data-tab": it.tab || null, "data-dev": it.dev ? "1" : null, hidden: it.dev ? true : null,
+        onclick: () => { it.go(); setOpen(false); } },
       el("span", { class: "fb-ic", "aria-hidden": "true" }, it.icon), el("span", { class: "fb-tag" }, it.label)));
     });
     root = el("div", { id: "fb-root", class: "fb", "data-open": "false" }, toggle, list);
@@ -62,5 +59,13 @@
     document.addEventListener("pointerdown", (e) => { if (open() && !root.contains(e.target)) setOpen(false); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+  document.addEventListener("app:tab", (e) => {
+    activeTab = e.detail?.tab || "feed";
+    syncActive();
+    if (!root) return;
+    const inDock = activeTab === "dock";
+    if (inDock) setOpen(false);
+    root.classList.toggle("hidden", inDock);
+  });
   window.floatbar = { open: () => setOpen(true), close: () => setOpen(false) };
 })();

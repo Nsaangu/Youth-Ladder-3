@@ -46,7 +46,16 @@
 .ep::before { content: ""; position: absolute; inset: -2.5px; z-index: -2; clip-path: var(--clip); background: #fffcf3; opacity: 0.95; }
 
 /* beside a post */
-.post-head { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; }
+.post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2rem; }
+.post-head-right { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.post-takedown-btn {
+  border: 1.5px solid rgba(190, 18, 60, 0.45); border-radius: 8px;
+  background: #fff1f2; color: #be123c; padding: 0.14rem 0.52rem;
+  font-size: 0.74rem; font-weight: 700; cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+.post-takedown-btn:hover { background: #ffe4e6; }
+.post-takedown-btn:active { transform: scale(0.96); }
 
 /* ---------- picker ---------- */
 .sc-card { position: relative; background: var(--paper-2, #fffdf6); border: 2px solid rgba(43, 43, 43, 0.85); border-radius: 16px 6px 14px 8px / 8px 14px 6px 16px; box-shadow: 4px 5px 0 rgba(43, 43, 43, 0.14); padding: 1rem; margin-bottom: 1rem; }
@@ -118,6 +127,10 @@
   font-family: "Caveat", cursive; font-size: 1.1rem; line-height: 1; padding: 0.2rem 0.55rem; background: #fff3c4; color: var(--ink, #2b2b2b);
   border: 1.5px solid rgba(43, 43, 43, 0.6); border-radius: 4px 8px 5px 9px; transform: rotate(-2deg); box-shadow: 1px 2px 0 rgba(43, 43, 43, 0.25);
 }
+.fb.dock-fb { top: clamp(4.5rem, 23vh, 33%); }
+.fb.dock-fb .fb-toggle { background: var(--teal, #2ec4b6); color: #fff; }
+.fb.dock-fb .fb-item.is-active .fb-ic,
+.fb.dock-fb .fb-item.is-active .fb-tag { background: var(--sun, #ffd166); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   .fb-item, .fb-toggle { transition: none !important; }
@@ -130,3 +143,246 @@
 .app-banner p { flex: 1 1 18rem; margin: 0; }
 .app-banner button { padding: 0.25rem 0.8rem; border: 2px solid var(--ink, #2b2b2b); border-radius: 10px; background: #fff; box-shadow: 2px 2px 0 var(--ink, #2b2b2b); font-size: 0.8rem; }
 .app-banner button:active { transform: translate(2px, 2px); box-shadow: none; }
+
+/* ---------- forum engagement beta ---------- */
+.beta-badge {
+  display: inline-block; padding: 0.08rem 0.45rem; border-radius: 999px;
+  background: var(--sun, #ffd166); border: 1.5px solid var(--ink, #2b2b2b);
+  font-size: 0.65rem; font-weight: 800; letter-spacing: 0.04em; color: var(--ink, #2b2b2b);
+}
+.beta-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.beta-prompt-card { background: linear-gradient(135deg, #fffdf0 0%, #fff4f8 100%); }
+.beta-prompt-text { font-family: "Caveat", cursive; font-size: 1.45rem; line-height: 1.25; color: var(--ink, #2b2b2b); }
+.beta-card-title { font-family: "Caveat", cursive; font-size: 1.45rem; line-height: 1.15; margin-top: 0.25rem; color: var(--ink, #2b2b2b); }
+.beta-topic-bar, .beta-sort-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.beta-sort-bar { margin-top: 0.45rem; }
+.beta-topic-chip {
+  padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+  border: 1.5px solid rgba(43, 43, 43, 0.45); background: #fff; color: var(--ink, #2b2b2b);
+  cursor: pointer; transition: transform 0.08s ease, background 0.12s ease;
+}
+.beta-topic-chip.on { background: var(--sun, #ffd166); border-color: var(--ink, #2b2b2b); box-shadow: 1.5px 1.5px 0 var(--ink, #2b2b2b); font-weight: 700; }
+.beta-topic-badge {
+  padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
+  background: #e6fbe9; border: 1.5px solid rgba(43, 43, 43, 0.55); color: var(--ink, #2b2b2b);
+}
+.beta-react-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+.beta-react-btn {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+  border: 1.5px solid rgba(43, 43, 43, 0.38); background: #fff; color: var(--ink, #2b2b2b);
+  cursor: pointer; transition: transform 0.08s ease, background 0.12s ease;
+}
+.beta-react-btn.on { background: #fff1f5; border-color: var(--ink, #2b2b2b); box-shadow: 1.5px 1.5px 0 var(--ink, #2b2b2b); }
+.beta-react-cnt { font-weight: 800; color: var(--ink, #2b2b2b); }
+.beta-poll-opt {
+  position: relative; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.5rem 0.75rem; border-radius: 12px; border: 1.5px solid rgba(43, 43, 43, 0.45);
+  background: #fff; text-align: left; font-size: 0.85rem; overflow: hidden; cursor: pointer;
+}
+.beta-poll-opt.on { border-color: var(--ink, #2b2b2b); font-weight: 700; box-shadow: 2px 2px 0 var(--ink, #2b2b2b); }
+.beta-poll-fill { position: absolute; inset: 0 auto 0 0; background: rgba(255, 209, 102, 0.45); pointer-events: none; transition: width 0.3s ease; }
+.beta-poll-label, .beta-poll-pct { position: relative; z-index: 1; }
+.beta-poll-pct { font-size: 0.78rem; font-weight: 800; }
+.sc-beta-sub { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1.5px dashed rgba(43, 43, 43, 0.2); }
+.beta-dock-share {
+  padding: 0.7rem 0.85rem; border-radius: 12px; border: 2px dashed rgba(43, 43, 43, 0.45);
+  background: #fffdf2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+}
+
+/* ---------- Hype Up button (once-a-day, zero public counts) & Rising Thumbs-Up Effect ---------- */
+.hype-up-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-bottom: 0.45rem;
+}
+.hype-up-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.28rem 0.78rem; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 700;
+  border: 1.5px solid var(--ink, #2b2b2b);
+  background: linear-gradient(135deg, #fff6cf 0%, #ffe4ec 100%);
+  color: var(--ink, #2b2b2b);
+  box-shadow: 2px 2px 0 var(--ink, #2b2b2b);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+}
+.hype-up-btn:hover:not(.used) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink, #2b2b2b); }
+.hype-up-btn:active:not(.used) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink, #2b2b2b); }
+.hype-up-btn.used {
+  background: #f5f5f4; color: #78716c; border-color: rgba(43, 43, 43, 0.3);
+  box-shadow: none; font-weight: 600;
+}
+.hype-up-btn.chosen {
+  background: #fef3c7; color: #92400e; border-color: rgba(180, 83, 9, 0.45);
+}
+.hype-up-btn.sm { padding: 0.14rem 0.56rem; font-size: 0.72rem; box-shadow: 1.5px 1.5px 0 var(--ink, #2b2b2b); }
+.hype-up-btn.sm.used { box-shadow: none; }
+
+/* Small contrasting Encourage button (cool botanical mint/sage vs warm coral/gold Hype Up) */
+.encourage-btn {
+  display: inline-flex; align-items: center; gap: 0.28rem;
+  padding: 0.22rem 0.62rem; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 700;
+  border: 1.5px solid #0f766e;
+  background: linear-gradient(135deg, #e7faef 0%, #e0f2fe 100%);
+  color: #115e59;
+  box-shadow: 1.5px 1.5px 0 #0f766e;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+}
+.encourage-btn:hover:not(.used) { transform: translate(-1px, -1px); box-shadow: 2.5px 2.5px 0 #0f766e; }
+.encourage-btn:active:not(.used) { transform: translate(1px, 1px); box-shadow: 0.5px 0.5px 0 #0f766e; }
+.encourage-btn.used {
+  background: #f5f5f4; color: #78716c; border-color: rgba(43, 43, 43, 0.28);
+  box-shadow: none; font-weight: 600;
+}
+.encourage-btn.chosen {
+  background: #dcfce7; color: #166534; border-color: rgba(22, 101, 52, 0.45);
+}
+.encourage-btn.sm { padding: 0.11rem 0.48rem; font-size: 0.68rem; }
+
+.sc-cmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.28rem; }
+.hype-up-note { font-size: 0.74rem; color: #78716c; }
+
+.fx-hype-stage {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1250;
+  transition: opacity 0.45s ease;
+}
+.fx-hype-stage.is-leaving { opacity: 0; }
+.fx-hype-origin {
+  position: absolute; width: 0; height: 0;
+}
+.fx-hype-ring {
+  position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; border-radius: 999px;
+  border: 3px solid #f59e0b; background: radial-gradient(circle, rgba(255, 224, 102, 0.45), transparent 70%);
+  animation: fxHypeRing 1.3s ease-out forwards;
+}
+.fx-hype-hero {
+  position: absolute; left: -28px; top: -28px; width: 56px; height: 56px;
+  display: grid; place-items: center; font-size: 2.35rem;
+  filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.45));
+  animation: fxHypeHero 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-hype-thumb {
+  position: absolute; left: -14px; top: -14px; font-size: 1.45rem; opacity: 0;
+  animation: fxHypeFloat 2.2s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s) forwards;
+}
+.fx-hype-pill {
+  position: absolute; left: 0; top: 24px; transform: translateX(-50%);
+  white-space: nowrap; max-width: 88vw; overflow: hidden; text-overflow: ellipsis;
+  padding: 0.42rem 0.9rem; border-radius: 999px;
+  background: #fffdf5; color: var(--ink, #2b2b2b);
+  border: 2px solid var(--ink, #2b2b2b);
+  box-shadow: 3px 3px 0 var(--ink, #2b2b2b);
+  font-size: 0.85rem; font-weight: 800;
+  animation: fxHypePill 3.4s ease forwards;
+}
+.fx-enc-pill {
+  background: #f0fdf4; border-color: #166534; color: #14532d;
+  box-shadow: 3px 3px 0 #166534;
+}
+
+/* Smooth sprouting flower directly out of the Encourage button */
+.fx-flower-stage {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1255;
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fx-flower-stage.is-leaving { opacity: 0; }
+.fx-flower-origin { position: absolute; width: 0; height: 0; }
+.fx-flower-wrap {
+  position: absolute; left: -42px; bottom: -4px; width: 84px; height: 112px;
+  transform-origin: 42px 108px;
+  animation: fxFlowerSway 2.6s ease-in-out 0.9s forwards;
+}
+.fx-flower-soil {
+  position: absolute; left: 26px; bottom: 0; width: 32px; height: 10px; border-radius: 999px;
+  background: radial-gradient(circle, rgba(22, 163, 74, 0.42), rgba(16, 185, 129, 0.08));
+  animation: fxFlowerSoil 0.95s ease-out forwards;
+}
+.fx-flower-svg {
+  display: block; overflow: visible;
+  filter: drop-shadow(0 5px 10px rgba(21, 128, 61, 0.22));
+}
+.fx-fl-stem {
+  stroke-dasharray: 92; stroke-dashoffset: 92;
+  animation: fxStemGrow 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fx-fl-leaf-l {
+  transform-origin: 47px 92px; transform: scale(0); opacity: 0;
+  animation: fxLeafUnfurlL 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 0.42s forwards;
+}
+.fx-fl-leaf-r {
+  transform-origin: 48px 76px; transform: scale(0); opacity: 0;
+  animation: fxLeafUnfurlR 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 0.58s forwards;
+}
+.fx-fl-head {
+  transform-origin: 49px 42px; transform: scale(0.05) rotate(-24deg); opacity: 0;
+  animation: fxBloomOpen 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) 0.86s forwards;
+}
+.fx-flower-spark {
+  position: absolute; left: 36px; bottom: 8px; font-size: 0.85rem; opacity: 0;
+  animation: fxFlowerSpark 1.35s cubic-bezier(0.22, 1, 0.36, 1) var(--del, 0.9s) forwards;
+}
+
+@keyframes fxStemGrow {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fxFlowerSoil {
+  0% { transform: scale(0.4); opacity: 0; }
+  35% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.75; }
+}
+@keyframes fxLeafUnfurlL {
+  0% { transform: scale(0) rotate(18deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes fxLeafUnfurlR {
+  0% { transform: scale(0) rotate(-18deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes fxBloomOpen {
+  0% { transform: scale(0.05) rotate(-24deg); opacity: 0; }
+  65% { transform: scale(1.12) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes fxFlowerSway {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(3.2deg); }
+  65% { transform: rotate(-2.5deg); }
+}
+@keyframes fxFlowerSpark {
+  0% { transform: translate(0, -40px) scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(var(--sx, 0px), var(--sy, -90px)) scale(1.05); opacity: 0; }
+}
+
+@keyframes fxHypeRing {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes fxHypeHero {
+  0% { transform: translateY(16px) scale(0.3) rotate(-14deg); opacity: 0; }
+  18% { transform: translateY(-22px) scale(1.22) rotate(8deg); opacity: 1; }
+  55% { transform: translateY(-115px) scale(1.06) rotate(-4deg); opacity: 1; }
+  100% { transform: translateY(-220px) scale(0.9) rotate(4deg); opacity: 0; }
+}
+@keyframes fxHypeFloat {
+  0% { transform: translate(0, 8px) scale(0.4); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), calc(-1 * var(--rise, 180px))) scale(1.1); opacity: 0; }
+}
+@keyframes fxHypePill {
+  0% { transform: translate(-50%, 14px) scale(0.92); opacity: 0; }
+  12% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  85% { transform: translate(-50%, -6px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -14px) scale(0.97); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-hype-hero, .fx-hype-thumb, .fx-hype-ring,
+  .fx-flower-wrap, .fx-flower-soil, .fx-fl-stem, .fx-fl-leaf-l, .fx-fl-leaf-r, .fx-fl-head, .fx-flower-spark {
+    animation: none !important; opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important;
+  }
+  .fx-hype-hero { transform: translateY(-48px) !important; }
+}
+
+

@@ -29,6 +29,16 @@
     resolutions: { box: "resolutions-list", input: "new-resolution", add: "add-resolution", icon: "🏃", kind: "daily" },
   };
 
+  const DOCK_SECTIONS = [
+    { id: "calendar",    icon: "📅", label: "Calendar",    title: "📅 Calendar & Goal Progress" },
+    { id: "journal",     icon: "📓", label: "Journal",     title: "📓 Private Journal" },
+    { id: "goodHabits",  icon: "✅", label: "Good Habits", title: "✅ Good Habits to Build" },
+    { id: "badHabits",   icon: "⏳", label: "Bad Habits",  title: "⏳ Bad Habits to Break" },
+    { id: "goals",       icon: "📚", label: "Goals",       title: "📚 Personal Growth Goals" },
+    { id: "resolutions", icon: "🏃", label: "Resolutions", title: "🏃 Daily Resolutions" },
+    { id: "money",       icon: "💰", label: "Money",       title: "💰 Money Manager" },
+  ];
+
   // ---------- tiny helpers ----------
   const $ = (id) => document.getElementById(id);
   const show = (id) => $(id)?.classList.remove("hidden");
@@ -107,9 +117,16 @@
   }
   // END-HELPERS
 
+  const DAY_EMOJIS = ["😊", "😄", "🤩", "😌", "🥳", "💪", "🙏", "🥰", "😎", "🤔", "😴", "😅", "😔", "😢", "😤", "😰", "🔥", "🌱", "💡", "📚", "💰", "🏃", "🎵", "❤️"];
+  const POSITIVE_EMOJIS = new Set(["😊", "😄", "🤩", "😌", "🥳", "💪", "🙏", "🥰", "😎", "🔥", "🌱", "💡", "📚", "💰", "🏃", "🎵", "❤️"]);
+  const NEGATIVE_EMOJIS = new Set(["😔", "😢", "😤", "😰"]);
+  const SKETCH_COLORS = [["#2b2b2b", "Ink"], ["#2563eb", "Blue"], ["#db2777", "Pink"], ["#0d9488", "Teal"], ["#ca8a04", "Gold"]];
+  const isIPad = () => /iPad/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isPhoneJournalUI = () => !isIPad() && window.innerWidth < 768;
+
   // ---------- data model ----------
   const emptyDock = () => ({
-    schema: SCHEMA, journal: "", goodHabits: [], badHabits: [], goals: [], resolutions: [],
+    schema: SCHEMA, journal: "", journalEntries: {}, journalMoods: {}, journalSketches: {}, goodHabits: [], badHabits: [], goals: [], resolutions: [],
     incomeMinor: 0, savingsMinor: 0, goalMinor: 0, goalCelebrated: 0, log: [], updatedAt: 0, ext: {},
   });
   const toMinor = (n) => (Number.isSafeInteger(n) && n >= 0 && n <= 1e14 ? n : 0);
@@ -134,6 +151,37 @@
     if (!raw || typeof raw !== "object") return d;
     const today = todayKey();
     d.journal = typeof raw.journal === "string" ? raw.journal.slice(0, LIMIT.journal) : "";
+    if (raw.journalEntries && typeof raw.journalEntries === "object" && !Array.isArray(raw.journalEntries)) {
+      const keys = Object.keys(raw.journalEntries).filter(isDateKey).sort().slice(-LIMIT.days);
+      for (const k of keys) {
+        const v = raw.journalEntries[k];
+        if (typeof v === "string" && v.trim()) d.journalEntries[k] = v.slice(0, LIMIT.journal);
+      }
+    }
+    if (d.journal.trim() && Object.keys(d.journalEntries).length === 0) {
+      d.journalEntries[today] = d.journal;
+    }
+    if (raw.journalMoods && typeof raw.journalMoods === "object" && !Array.isArray(raw.journalMoods)) {
+      const mKeys = Object.keys(raw.journalMoods).filter(isDateKey).sort().slice(-LIMIT.days);
+      for (const k of mKeys) {
+        const arr = Array.isArray(raw.journalMoods[k]) ? raw.journalMoods[k].filter((x) => typeof x === "string" && x.length <= 8).slice(0, 3) : [];
+        if (arr.length) d.journalMoods[k] = arr;
+      }
+    }
+    if (raw.journalSketches && typeof raw.journalSketches === "object" && !Array.isArray(raw.journalSketches)) {
+      const sKeys = Object.keys(raw.journalSketches).filter(isDateKey).sort().slice(-LIMIT.days);
+      for (const k of sKeys) {
+        const strokes = Array.isArray(raw.journalSketches[k]) ? raw.journalSketches[k].slice(0, 300).map((st) => {
+          if (!st || !Array.isArray(st.pts)) return null;
+          const pts = st.pts.slice(0, 1200).map((p) => (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
+            ? [Math.max(0, Math.min(1, Number(p[0]))), Math.max(0, Math.min(1, Number(p[1]))), Math.max(0.1, Math.min(1, Number(p[2] ?? 0.5)))]
+            : null)).filter(Boolean);
+          if (!pts.length) return null;
+          return { c: typeof st.c === "string" ? st.c.slice(0, 16) : "#2b2b2b", w: Math.max(1, Math.min(14, Number(st.w) || 2.5)), pts };
+        }).filter(Boolean) : [];
+        if (strokes.length) d.journalSketches[k] = strokes;
+      }
+    }
     for (const name of Object.keys(LISTS)) {
       const seen = new Set();
       for (const it of Array.isArray(raw[name]) ? raw[name] : []) {
@@ -143,12 +191,15 @@
         const days = cleanDays(it?.days, LIMIT.days);
         if (isDateKey(it?.doneOn) && !days.includes(it.doneOn)) days.push(it.doneOn);   // older versions
         days.sort();
+        const doneFlag = it?.done === true;
+        const progress = doneFlag ? 100 : clampInt(it?.progress, 0, 100);
         d[name].push({
           id: typeof it?.id === "string" ? it.id : uid(),
           text,
           createdAt: Number(it?.createdAt) || Date.now(),
-          done: it?.done === true,
+          done: doneFlag || progress >= 100,
           doneAt: isDateKey(it?.doneAt) ? it.doneAt : "",
+          progress: doneFlag ? 100 : progress,
           days,
           startedOn: isDateKey(it?.startedOn) ? it.startedOn : today,
           since: isDateKey(it?.since) ? it.since : today,
@@ -174,6 +225,13 @@
   let key = null, salt = null, iter = KDF_ITER, data = null;
   let dirty = false, saveFailed = false, debounce = null, idleTimer = null, hiddenAt = 0;
   let chain = Promise.resolve();
+  let activeSection = "calendar";
+  let journalDate = todayKey();
+  let journalCalMonth = null;
+  let emojiRecapMonth = todayKey().slice(0, 7);
+  let readerIdx = 0;
+  let sketchColor = "#2b2b2b", sketchErase = false, sketchDrawMode = false;
+  let dockFbRoot = null, dockFbToggle = null, dockFbList = null;
   const exists = () => !!localStorage.getItem(STORE);
 
   // ---------- crypto ----------
@@ -286,10 +344,19 @@
   // ---------- locking ----------
   function clearDom() {
     const j = $("private-journal"); if (j) j.value = "";
-    for (const id of ["monthly-income", "total-savings", "savings-goal"]) { const i = $(id); if (i) i.value = ""; }
+    const jd = $("journal-date"); if (jd) jd.value = "";
+    $("journal-entry-status")?.replaceChildren();
+    $("journal-mood-picker")?.replaceChildren();
+    $("journal-reader")?.replaceChildren();
+    $("journal-emoji-recap")?.replaceChildren();
+    $("journal-history")?.replaceChildren();
+    const cv = $("journal-sketch-canvas");
+    if (cv) cv.getContext("2d")?.clearRect(0, 0, cv.width, cv.height);
     for (const cfg of Object.values(LISTS)) $(cfg.box)?.replaceChildren();
-    $("financial-summary")?.replaceChildren();
+    $("dock-beta-share")?.classList.add("hidden");
+    $("dock-beta-share")?.replaceChildren();
     window.dockVisuals?.clear();
+    setDockFbOpen(false);
     try { document.dispatchEvent(new CustomEvent("dock:locked")); } catch { /* no add-ons listening */ }
     setStatus("Locked");
   }
@@ -305,7 +372,7 @@
     key = salt = data = null; dirty = false;
     clearTimeout(idleTimer); clearTimeout(debounce);
     clearDom();
-    if (["dock", "money"].some((t) => $("tab-" + t) && !$("tab-" + t).classList.contains("hidden"))) window.switchTab?.("feed");
+    if ($("tab-dock") && !$("tab-dock").classList.contains("hidden")) window.switchTab?.("feed");
     if (message) toast(message);
   }
   function bump() {
@@ -341,7 +408,121 @@
   }
   const daysFree = (item) => Math.max(0, todayNum() - dayNum(item.since));
 
+  // ---------- Dock sections & Dock blow-up button ----------
+  function setDockFbOpen(on) {
+    if (!dockFbRoot || !dockFbToggle) return;
+    dockFbRoot.dataset.open = String(on);
+    dockFbToggle.setAttribute("aria-expanded", String(on));
+    dockFbToggle.setAttribute("aria-label", on ? "Close dock sections menu" : "Open dock sections menu");
+    dockFbToggle.textContent = on ? "✕" : "✨";
+  }
+  function syncDockSectionUI() {
+    const idx = Math.max(0, DOCK_SECTIONS.findIndex((s) => s.id === activeSection));
+    const meta = DOCK_SECTIONS[idx];
+    const lbl = $("dock-section-name");
+    if (lbl) lbl.textContent = meta.title;
+    const backBtn = $("dock-back-cal");
+    if (backBtn) backBtn.classList.toggle("hidden", meta.id === "calendar");
+    const nextBtn = $("dock-next-sec");
+    if (nextBtn) {
+      const nextMeta = DOCK_SECTIONS[(idx + 1) % DOCK_SECTIONS.length];
+      nextBtn.dataset.nextSec = nextMeta.id;
+      nextBtn.textContent = `Next: ${nextMeta.label} ›`;
+    }
+    if (dockFbList) {
+      dockFbList.querySelectorAll("[data-dock-sec]").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.dockSec === activeSection);
+      });
+    }
+  }
+  async function switchDockSection(name) {
+    const next = DOCK_SECTIONS.some((s) => s.id === name) ? name : "calendar";
+    if (activeSection === "journal" && next !== "journal" && key && dirty) await flush();
+    activeSection = next;
+    document.querySelectorAll("#tab-dock [data-dock-section]").forEach((sec) => {
+      sec.classList.toggle("hidden", sec.dataset.dockSection !== activeSection);
+    });
+    syncDockSectionUI();
+    setDockFbOpen(false);
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
+    if (!data) return;
+    if (activeSection === "calendar") renderVisuals();
+    else if (activeSection === "journal") {
+      renderJournal();
+      renderJournalSectionExtras();
+      checkWeeklyRose(todayKey());
+    }
+    else if (activeSection === "money") {
+      if (window.FM) {
+        if (window.FM.fin()) window.FM.refresh();
+        else window.FM.start?.();
+      }
+    }
+  }
+
   // ---------- view model for graphs and calendar ----------
+  const moneyFmt = new Intl.NumberFormat(undefined, { style: "currency", currency: "ZMW" });
+  const fmt = (minor) => moneyFmt.format(minor / 100);
+
+  function buildGoalsProgress() {
+    const goals = [];
+    for (const g of data.goals) {
+      const pct = g.done ? 100 : clampInt(g.progress, 0, 100);
+      goals.push({
+        id: g.id, name: g.text, category: "personal",
+        pct, done: g.done || pct >= 100,
+        detail: g.done || pct >= 100 ? "Achieved" : `${pct}%`,
+        section: "goals",
+      });
+    }
+    const FC = window.FinanceCore;
+    const rawFin = data.ext?.finance;
+    if (FC && rawFin) {
+      const fin = FC.normalize(rawFin);
+      const today = todayKey();
+      const em = FC.emergency(fin, today);
+      if (em.target > 0) {
+        goals.push({
+          id: "fin-emergency", name: "Emergency Fund", category: "money",
+          pct: em.pct, done: em.balance >= em.target,
+          detail: `${FC.fmt(em.balance)} / ${FC.fmt(em.target)}`,
+          section: "money",
+        });
+      }
+      for (const b of fin.bills) {
+        if (b.total <= 0) continue;
+        const bv = FC.billView(fin, b, today);
+        const pct = Math.min(100, Math.round((bv.paid / b.total) * 100));
+        goals.push({
+          id: "bill-" + b.id, name: b.name, category: "money",
+          pct, done: bv.remaining <= 0,
+          detail: `${FC.fmt(bv.paid)} / ${FC.fmt(b.total)}`,
+          section: "money",
+        });
+      }
+      for (const d of fin.debts) {
+        if (d.start <= 0) continue;
+        const paid = FC.debtPaid(fin, d.id);
+        const pct = Math.min(100, Math.round((paid / d.start) * 100));
+        goals.push({
+          id: "debt-" + d.id, name: `Pay off ${d.name}`, category: "money",
+          pct, done: paid >= d.start,
+          detail: `${FC.fmt(paid)} / ${FC.fmt(d.start)}`,
+          section: "money",
+        });
+      }
+    } else if (data.goalMinor > 0) {
+      const pct = Math.min(100, Math.round((data.savingsMinor / data.goalMinor) * 100));
+      goals.push({
+        id: "legacy-savings", name: "Savings Goal", category: "money",
+        pct, done: data.savingsMinor >= data.goalMinor,
+        detail: `${fmt(data.savingsMinor)} / ${fmt(data.goalMinor)}`,
+        section: "money",
+      });
+    }
+    return goals;
+  }
+
   function viewModel() {
     const today = todayKey(), t = dayNum(today);
     const checkItems = [...data.goodHabits, ...data.resolutions];
@@ -363,10 +544,813 @@
       ...data.resolutions.map((i) => ({ id: i.id, name: i.text, kind: "daily", days: i.days, slips: [], startedOn: i.startedOn })),
       ...data.badHabits.map((i) => ({ id: i.id, name: i.text, kind: "bad", days: [], slips: i.slips, startedOn: i.startedOn })),
     ];
-    return { today, weekly, streaks, calendarItems, savings: { log: data.log, goal: data.goalMinor, current: data.savingsMinor } };
+    const moneyDays = new Set((data.log || []).map((e) => e.d));
+    const txList = data.ext?.finance?.tx;
+    if (Array.isArray(txList)) for (const tx of txList) if (isDateKey(tx?.d)) moneyDays.add(tx.d);
+
+    const jDates = new Set([
+      ...Object.keys(data.journalEntries || {}),
+      ...Object.keys(data.journalMoods || {}),
+      ...Object.keys(data.journalSketches || {}),
+    ]);
+    return {
+      today, weekly, streaks, calendarItems,
+      journalDates: [...jDates].sort(),
+      journalEntries: data.journalEntries || {},
+      journalMoods: data.journalMoods || {},
+      moneyDays: [...moneyDays],
+      goalsProgress: buildGoalsProgress(),
+    };
   }
+  function renderDockBetaShare() {
+    const box = $("dock-beta-share");
+    if (!box) return;
+    const on = !!(window.social?.beta?.().dockShare && window.APP?.state?.profile && window.APP?.sb && data);
+    box.classList.toggle("hidden", !on);
+    if (!on) { box.replaceChildren(); return; }
+    if (box.dataset.composing === "1") return;
+
+    const buildSuggestion = () => {
+      const doneGoal = (data.goals || []).find((g) => g.done || g.progress >= 100);
+      let topDays = 0;
+      for (const item of [...(data.goodHabits || []), ...(data.resolutions || [])]) {
+        const s = streakOf(item.days || []);
+        if (s > topDays) topDays = s;
+      }
+      for (const item of (data.badHabits || [])) {
+        const s = daysFree(item);
+        if (s > topDays) topDays = s;
+      }
+      if (topDays >= 3) return `Just reached a ${topDays}-day streak on one of my personal habits! Taking it one day at a time 💪`;
+      if (doneGoal) return "Just completed one of my personal growth goals! Proud of the progress 🎯";
+      return "Staying consistent with my personal goals and checking in today 🌱";
+    };
+
+    const wrap = el("div", "beta-dock-share");
+    const info = el("div", "flex items-center gap-2 flex-wrap");
+    const badge = el("span", "beta-badge", "BETA");
+    const lbl = el("span", "text-xs font-semibold text-gray-700", "Want to encourage others with a win? (Posted anonymously)");
+    info.append(badge, lbl);
+
+    const openBtn = el("button", "sc-btn small", "🎉 Share a Win Anonymously");
+    openBtn.type = "button";
+    openBtn.addEventListener("click", () => {
+      box.dataset.composing = "1";
+      const form = el("div", "beta-dock-share flex-col items-stretch");
+      const title = el("div", "flex items-center justify-between gap-2 w-full");
+      title.append(el("span", "text-xs font-bold text-gray-700", "Preview anonymous Community post (no journal or money details included):"));
+      const ta = el("textarea", "sc-input w-full mt-1");
+      ta.rows = 2; ta.maxLength = 500; ta.value = buildSuggestion();
+
+      const actions = el("div", "flex gap-2 mt-2 justify-end w-full");
+      const cancelBtn = el("button", "cal-nav", "Cancel"); cancelBtn.type = "button";
+      const sendBtn = el("button", "sc-btn small", "Submit for Review"); sendBtn.type = "button";
+      cancelBtn.addEventListener("click", () => { delete box.dataset.composing; renderDockBetaShare(); });
+      sendBtn.addEventListener("click", async () => {
+        const msg = ta.value.trim();
+        if (!msg) return toast("Write a short message first.");
+        sendBtn.disabled = true; sendBtn.textContent = "Sending…";
+        const res = await window.APP.sb.from("posts").insert({
+          author_id: window.APP.state.profile.id,
+          content: `[Topic: Wins & Milestones]\n${msg}`,
+          status: "pending",
+        });
+        if (res.error) {
+          sendBtn.disabled = false; sendBtn.textContent = "Submit for Review";
+          toast(window.APP.friendly ? window.APP.friendly(res.error) : "Could not share right now.");
+          return;
+        }
+        delete box.dataset.composing;
+        renderDockBetaShare();
+        window.APP.refresh?.();
+        toast("Shared anonymously to the moderator review queue! 🎉");
+      });
+      actions.append(cancelBtn, sendBtn);
+      form.append(title, ta, actions);
+      box.replaceChildren(form);
+      ta.focus();
+    });
+
+    wrap.append(info, openBtn);
+    box.replaceChildren(wrap);
+  }
+
   function renderVisuals() {
-    if (data) window.dockVisuals?.render(viewModel(), { toggleDay: toggleDayById, fmt });
+    if (data) {
+      window.dockVisuals?.render(viewModel(), {
+        toggleDay: toggleDayById,
+        openJournal: openJournalOn,
+        openSection: switchDockSection,
+        fmt,
+      });
+      renderDockBetaShare();
+    }
+  }
+
+  // ---------- per-day journal, Apple Pencil pad, 3-emoji ranker & old entry viewers ----------
+  function saveJournalBuffer(text) {
+    if (!data) return;
+    const val = String(text || "").slice(0, LIMIT.journal);
+    if (val.trim()) data.journalEntries[journalDate] = val;
+    else delete data.journalEntries[journalDate];
+    if (journalDate === todayKey()) data.journal = val;
+  }
+  function updateJournalStatus(val) {
+    const st = $("journal-entry-status");
+    if (!st) return;
+    const len = (val || "").trim().length;
+    const strokes = data?.journalSketches?.[journalDate]?.length || 0;
+    const moods = data?.journalMoods?.[journalDate]?.length || 0;
+    const parts = [];
+    if (len) parts.push(`${len} chars`);
+    if (strokes) parts.push(`${strokes} ink stroke${strokes === 1 ? "" : "s"}`);
+    if (moods) parts.push(`${moods}/3 emojis`);
+    st.textContent = parts.length ? `Saved · ${parts.join(" · ")}` : "No entry yet for this day";
+  }
+
+  // Paint vector strokes cleanly on any canvas
+  function paintStrokesOnCanvas(canvas, strokes) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(220, Math.round(rect.width || canvas.clientWidth || 320));
+    const cssH = Math.max(100, Math.round(rect.height || canvas.clientHeight || 160));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+      canvas.width = cssW * dpr;
+      canvas.height = cssH * dpr;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const st of strokes || []) {
+      const pts = st.pts || [];
+      if (!pts.length) continue;
+      const isErase = st.c === "__erase__";
+      ctx.save();
+      ctx.globalCompositeOperation = isErase ? "destination-out" : "source-over";
+      ctx.strokeStyle = isErase ? "rgba(0,0,0,1)" : (st.c || "#2b2b2b");
+      if (pts.length === 1) {
+        const [nx, ny, p] = pts[0];
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.arc(nx * cssW, ny * cssH, Math.max(0.8, (st.w || 2.5) * (0.5 + p * 0.85)) / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0, p0] = pts[i - 1];
+        const [x1, y1, p1] = pts[i];
+        ctx.lineWidth = Math.max(0.8, (st.w || 2.5) * (0.45 + ((p0 + p1) / 2) * 1.1));
+        ctx.beginPath();
+        ctx.moveTo(x0 * cssW, y0 * cssH);
+        ctx.lineTo(x1 * cssW, y1 * cssH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderSketchTools() {
+    const box = $("sketch-tools");
+    if (!box) return;
+    box.replaceChildren();
+    const drawBtn = el("button", "j-tool-btn" + (sketchDrawMode ? " is-on" : ""), sketchDrawMode ? "✏️ Draw: ON" : "✏️ Draw");
+    drawBtn.type = "button";
+    drawBtn.title = "Toggle finger/mouse drawing (Apple Pencil always writes directly)";
+    drawBtn.addEventListener("click", () => {
+      sketchDrawMode = !sketchDrawMode;
+      const cv = $("journal-sketch-canvas");
+      if (cv) cv.style.touchAction = sketchDrawMode ? "none" : "pan-y";
+      renderSketchTools();
+    });
+    box.append(drawBtn);
+
+    for (const [hex, label] of SKETCH_COLORS) {
+      const sw = el("button", "j-swatch" + (!sketchErase && sketchColor === hex ? " is-on" : ""));
+      sw.type = "button";
+      sw.style.background = hex;
+      sw.setAttribute("aria-label", label);
+      sw.addEventListener("click", () => { sketchErase = false; sketchColor = hex; renderSketchTools(); });
+      box.append(sw);
+    }
+
+    const er = el("button", "j-tool-btn" + (sketchErase ? " is-on" : ""), "🧽");
+    er.type = "button"; er.setAttribute("aria-label", "Eraser");
+    er.addEventListener("click", () => { sketchErase = !sketchErase; renderSketchTools(); });
+    const un = el("button", "j-tool-btn", "↩");
+    un.type = "button"; un.setAttribute("aria-label", "Undo stroke");
+    un.addEventListener("click", async () => {
+      if (!requireOpen()) return;
+      const arr = data.journalSketches[journalDate];
+      if (!arr || !arr.length) return;
+      arr.pop();
+      if (!arr.length) delete data.journalSketches[journalDate];
+      paintStrokesOnCanvas($("journal-sketch-canvas"), data.journalSketches[journalDate]);
+      updateJournalStatus($("private-journal")?.value || "");
+      await commit();
+      renderJournalSectionExtras();
+    });
+    const clr = el("button", "j-tool-btn", "🗑");
+    clr.type = "button"; clr.setAttribute("aria-label", "Clear drawing");
+    clr.addEventListener("click", async () => {
+      if (!requireOpen() || !data.journalSketches[journalDate]?.length) return;
+      delete data.journalSketches[journalDate];
+      paintStrokesOnCanvas($("journal-sketch-canvas"), []);
+      updateJournalStatus($("private-journal")?.value || "");
+      await commit();
+      renderJournalSectionExtras();
+    });
+    box.append(er, un, clr);
+
+    const hint = $("pencil-hint");
+    if (hint && isIPad()) {
+      hint.textContent = "(Apple Pencil ready — write directly on the pad or Scribble above)";
+    }
+  }
+
+  function setupSketchPad() {
+    const cv = $("journal-sketch-canvas");
+    if (!cv || cv._ylzBound) return;
+    cv._ylzBound = true;
+    cv.style.touchAction = sketchDrawMode ? "none" : "pan-y";
+    let activeId = null, curStroke = null;
+
+    const ptOf = (ev) => {
+      const r = cv.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
+      const y = Math.max(0, Math.min(1, (ev.clientY - r.top) / Math.max(1, r.height)));
+      const p = ev.pointerType === "pen" && ev.pressure > 0 ? Math.max(0.1, Math.min(1, ev.pressure)) : 0.5;
+      return [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, Math.round(p * 100) / 100];
+    };
+
+    cv.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "pen") cv.style.touchAction = "none";
+    });
+    cv.addEventListener("pointerdown", (e) => {
+      if (!key || !data) return;
+      const isPen = e.pointerType === "pen";
+      if (!isPen && !sketchDrawMode && e.pointerType !== "mouse") return;
+      if (e.pointerType === "mouse" && !sketchDrawMode && e.button !== 0) return;
+      if (!isPen && !sketchDrawMode) return;
+      e.preventDefault();
+      cv.setPointerCapture?.(e.pointerId);
+      activeId = e.pointerId;
+      curStroke = { c: sketchErase ? "__erase__" : sketchColor, w: sketchErase ? 11 : (isPen ? 2.8 : 2.6), pts: [ptOf(e)] };
+      if (!key || !data) return;
+      if (!data.journalSketches) data.journalSketches = {};
+      if (!data.journalSketches[journalDate]) data.journalSketches[journalDate] = [];
+      if (data.journalSketches[journalDate].length >= 300) data.journalSketches[journalDate].shift();
+      data.journalSketches[journalDate].push(curStroke);
+      paintStrokesOnCanvas(cv, data.journalSketches[journalDate]);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (activeId !== e.pointerId || !curStroke || !data) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ce of evs) {
+        if (curStroke.pts.length < 1200) curStroke.pts.push(ptOf(ce));
+      }
+      paintStrokesOnCanvas(cv, data.journalSketches?.[journalDate] || []);
+    });
+    const finishStroke = (e) => {
+      if (activeId !== e.pointerId || !curStroke) return;
+      activeId = null; curStroke = null;
+      if (!key || !data) return;
+      dirty = true; setStatus("Unsaved changes…");
+      updateJournalStatus($("private-journal")?.value || "");
+      clearTimeout(debounce);
+      debounce = setTimeout(async () => {
+        if (!key || !data) return;
+        await save();
+        if (!saveFailed && data) renderJournalSectionExtras();
+      }, 900);
+    };
+    cv.addEventListener("pointerup", finishStroke);
+    cv.addEventListener("pointercancel", finishStroke);
+  }
+
+  // 3-Emoji Day Ranker
+  function renderMoodPicker() {
+    const box = $("journal-mood-picker");
+    if (!box || !data) return;
+    box.replaceChildren();
+    const cur = [...(data.journalMoods[journalDate] || [])];
+
+    const header = el("div", "flex flex-wrap items-center justify-between gap-2 mb-2");
+    header.append(el("span", "text-xs font-semibold text-gray-700", "Rank your day in 3 emojis:"));
+    if (cur.length) {
+      const clr = el("button", "text-xs text-gray-500 underline", "Clear emojis");
+      clr.type = "button";
+      clr.addEventListener("click", async () => {
+        if (!requireOpen()) return;
+        delete data.journalMoods[journalDate];
+        renderMoodPicker(); updateJournalStatus($("private-journal")?.value || "");
+        await commit(); renderJournalSectionExtras();
+      });
+      header.append(clr);
+    }
+    box.append(header);
+
+    const slotsRow = el("div", "j-mood-slots");
+    for (let i = 0; i < 3; i++) {
+      const em = cur[i] || "";
+      const s = el("button", "j-mood-slot" + (em ? " is-full" : ""), em || `${i + 1}`);
+      s.type = "button";
+      s.setAttribute("aria-label", em ? `Remove emoji ${em}` : `Empty emoji slot ${i + 1}`);
+      if (em) {
+        s.addEventListener("click", async () => {
+          if (!requireOpen()) return;
+          cur.splice(i, 1);
+          if (cur.length) data.journalMoods[journalDate] = cur;
+          else delete data.journalMoods[journalDate];
+          renderMoodPicker(); updateJournalStatus($("private-journal")?.value || "");
+          await commit(); renderJournalSectionExtras();
+        });
+      }
+      slotsRow.append(s);
+    }
+    box.append(slotsRow);
+
+    const grid = el("div", "j-mood-grid");
+    for (const em of DAY_EMOJIS) {
+      const b = el("button", "j-mood-btn", em);
+      b.type = "button";
+      b.disabled = cur.length >= 3;
+      b.addEventListener("click", async () => {
+        if (!requireOpen() || cur.length >= 3) return;
+        cur.push(em);
+        data.journalMoods[journalDate] = cur;
+        renderMoodPicker(); updateJournalStatus($("private-journal")?.value || "");
+        await commit(); renderJournalSectionExtras();
+        checkWeeklyRose(journalDate);
+      });
+      grid.append(b);
+    }
+    box.append(grid);
+  }
+
+  // Rose + cloud encouragement when a 7-day stretch has emoji check-ins and zero positive emojis
+  let lastRoseWeekKey = "";
+  function checkWeeklyRose(anchorKey) {
+    if (!data?.journalMoods || !window.fx?.roseBloom) return;
+    const endKey = isDateKey(anchorKey) ? anchorKey : todayKey();
+    const endN = dayNum(endKey);
+    let rankedDays = 0;
+    let totalEmojis = 0;
+    let positiveCount = 0;
+
+    for (let n = endN - 6; n <= endN; n++) {
+      const k = keyFromNum(n);
+      const list = data.journalMoods[k];
+      if (!Array.isArray(list) || !list.length) continue;
+      rankedDays++;
+      for (const em of list) {
+        totalEmojis++;
+        if (POSITIVE_EMOJIS.has(em)) positiveCount++;
+      }
+    }
+
+    if (positiveCount > 0) {
+      lastRoseWeekKey = "";
+      return;
+    }
+    if (rankedDays >= 3 && totalEmojis > 0 && lastRoseWeekKey !== endKey) {
+      lastRoseWeekKey = endKey;
+      window.fx.roseBloom("Just because the week had thorns doesn't mean it wasn't hiding a rose.");
+    }
+  }
+
+  // General Mood of the Month Summary + negative-streak encouragement
+  function renderEmojiRecap() {
+    const box = $("journal-emoji-recap");
+    if (!box || !data) return;
+    box.replaceChildren();
+    const curMonth = todayKey().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(emojiRecapMonth)) emojiRecapMonth = curMonth;
+
+    const shiftMonth = (delta) => {
+      const [y, m] = emojiRecapMonth.split("-").map(Number);
+      const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+      const next = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
+      if (next <= curMonth) { emojiRecapMonth = next; renderEmojiRecap(); }
+    };
+    const [ry, rm] = emojiRecapMonth.split("-").map(Number);
+    const label = new Date(Date.UTC(ry, rm - 1, 1)).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+
+    const head = el("div", "cal-head");
+    const prev = el("button", "cal-nav", "‹"); prev.type = "button"; prev.setAttribute("aria-label", "Previous month");
+    prev.addEventListener("click", () => shiftMonth(-1));
+    const next = el("button", "cal-nav", "›"); next.type = "button"; next.setAttribute("aria-label", "Next month");
+    next.disabled = emojiRecapMonth >= curMonth;
+    next.addEventListener("click", () => shiftMonth(1));
+    head.append(prev, el("strong", "cal-title", label), next);
+    box.append(head);
+
+    const monthDays = Object.entries(data.journalMoods || {})
+      .filter(([d, list]) => d.startsWith(emojiRecapMonth) && Array.isArray(list) && list.length)
+      .sort((a, b) => a[0].localeCompare(b[0]));
+
+    if (!monthDays.length) {
+      box.append(el("p", "text-sm text-gray-400 italic", `No mood check-ins in ${label} yet. Pick 3 emojis above to see the general mood of the month.`));
+      return;
+    }
+
+    const counts = new Map();
+    let posTotal = 0, negTotal = 0;
+    let curNegDays = 0, maxNegDays = 0;
+    let curNegRun = 0, maxNegRun = 0;
+
+    for (const [, list] of monthDays) {
+      let dayPos = 0, dayNeg = 0;
+      for (const em of list) {
+        counts.set(em, (counts.get(em) || 0) + 1);
+        if (POSITIVE_EMOJIS.has(em)) {
+          posTotal++;
+          dayPos++;
+          curNegRun = 0;
+        } else if (NEGATIVE_EMOJIS.has(em)) {
+          negTotal++;
+          dayNeg++;
+          curNegRun++;
+          if (curNegRun > maxNegRun) maxNegRun = curNegRun;
+        }
+      }
+      if (dayNeg > 0 && dayNeg >= dayPos) {
+        curNegDays++;
+        if (curNegDays > maxNegDays) maxNegDays = curNegDays;
+      } else if (dayPos > dayNeg) {
+        curNegDays = 0;
+      }
+    }
+
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const hasNegStreak = maxNegDays >= 2 || maxNegRun >= 3;
+    const toneText = hasNegStreak || negTotal > posTotal
+      ? "🌧️ Heavy stretch in this month — be gentle with yourself"
+      : posTotal >= negTotal * 2
+        ? "☀️ Mostly bright & steady"
+        : "🌤️ Balanced & reflective";
+
+    box.append(el("span", "j-mood-tone-pill", toneText));
+
+    if (hasNegStreak) {
+      const note = el("div", "j-mood-encourage");
+      note.append(el("strong", "", "💛 A gentle note for your month"));
+      note.append(el("span", "", curNegDays >= 2
+        ? "You've walked through a streak of heavy feelings lately. Even when days feel weighed down, showing up to name what you feel takes quiet strength — take one small step at a time, lighter days are ahead."
+        : "This month carried a tough stretch of heavy moments, and you made it through every single one of them. Be proud of how gently you kept going."));
+      box.append(note);
+    }
+
+    const medals = ["🥇", "🥈", "🥉"];
+    const topStr = sorted.slice(0, 3).map(([em, c]) => `${em} (${c}×)`).join(" · ");
+    box.append(el("p", "text-xs text-gray-600 mb-3", `General mood across ${monthDays.length} day${monthDays.length === 1 ? "" : "s"} in ${label} · Leading feelings: ${topStr}`));
+
+    const maxC = sorted[0][1];
+    const list = el("div", "space-y-2");
+    sorted.slice(0, 8).forEach(([em, c], idx) => {
+      const row = el("div", "j-recap-row");
+      row.append(el("span", "j-recap-rank", medals[idx] || `#${idx + 1}`));
+      row.append(el("span", "j-recap-em", em));
+      const track = el("div", "j-recap-track");
+      const fill = el("div", "j-recap-fill");
+      fill.style.width = `${Math.round((c / maxC) * 100)}%`;
+      track.append(fill);
+      row.append(track, el("span", "j-recap-cnt", `${c}×`));
+      list.append(row);
+    });
+    box.append(list);
+  }
+
+  // Helper: all dates that have journal content (text, 3-emoji rank, or Apple Pencil sketch)
+  function getAllJournalDatesDesc() {
+    if (!data) return [];
+    const set = new Set();
+    for (const [k, v] of Object.entries(data.journalEntries || {})) if (v?.trim()) set.add(k);
+    for (const [k, v] of Object.entries(data.journalMoods || {})) if (v?.length) set.add(k);
+    for (const [k, v] of Object.entries(data.journalSketches || {})) if (v?.length) set.add(k);
+    return [...set].sort().reverse();
+  }
+
+  function buildEntryBodyNodes(dateKey) {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    const nice = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const moods = data.journalMoods?.[dateKey] || [];
+    const text = (data.journalEntries?.[dateKey] || "").trim();
+    const strokes = data.journalSketches?.[dateKey] || [];
+
+    const frag = document.createDocumentFragment();
+    const meta = el("div", "j-entry-meta");
+    meta.append(el("strong", "j-entry-date", nice + (dateKey === todayKey() ? " · Today" : "")));
+    if (moods.length) {
+      const mWrap = el("span", "j-entry-moods");
+      moods.forEach((em) => mWrap.append(el("span", "j-mood-pill", em)));
+      meta.append(mWrap);
+    }
+    frag.append(meta);
+    if (text) frag.append(el("p", "j-entry-body", text));
+    if (strokes.length) {
+      const cv = el("canvas", "j-entry-sketch");
+      frag.append(cv);
+      requestAnimationFrame(() => paintStrokesOnCanvas(cv, strokes));
+    }
+    if (!text && !strokes.length && moods.length) {
+      frag.append(el("p", "text-xs text-gray-400 italic mt-2", "Ranked with emojis (no written note)."));
+    }
+    return frag;
+  }
+
+  // Old Journal Entries Reader:
+  // Phone (<768px & not iPad): Squircle stacked playing cards with swipe + speed-matched card slide SFX
+  // iPad & Laptop (>=768px or iPad): Spiral-bound flipbook notebook with swipe UP to turn to older page
+  function renderJournalReader() {
+    const box = $("journal-reader");
+    if (!box || !data) return;
+    box.replaceChildren();
+    const dates = getAllJournalDatesDesc();
+    if (!dates.length) {
+      box.append(el("p", "text-sm text-gray-400 italic", "Your saved journal entries, 3-emoji rankings, and Pencil sketches will appear here."));
+      return;
+    }
+    readerIdx = Math.max(0, Math.min(dates.length - 1, readerIdx));
+
+    if (isPhoneJournalUI()) {
+      renderPhoneCardDeck(box, dates);
+    } else {
+      renderFlipbookReader(box, dates);
+    }
+  }
+
+  function renderPhoneCardDeck(box, dates) {
+    box.append(el("p", "text-xs text-gray-500 mb-3", "Swipe left or right to slide through your squircle entry cards."));
+    const stage = el("div", "deck-stage");
+    const count = Math.min(3, dates.length - readerIdx);
+
+    // Render back-to-front so top card (pos 0) sits on top
+    for (let pos = count - 1; pos >= 0; pos--) {
+      const dk = dates[readerIdx + pos];
+      const card = el("div", "deck-card");
+      card.dataset.pos = String(pos);
+      const topRow = el("div", "deck-card-top");
+      topRow.append(el("span", "deck-count", `Card ${readerIdx + pos + 1} / ${dates.length}`));
+      const editBtn = el("button", "cal-nav", "Open"); editBtn.type = "button";
+      editBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+      editBtn.addEventListener("click", () => openJournalOn(dk));
+      topRow.append(editBtn);
+      card.append(topRow, buildEntryBodyNodes(dk));
+
+      if (pos === 0) {
+        let sx = 0, sy = 0, st = 0, lastX = 0, lastT = 0, vel = 0, dragging = false, lastDragSfx = 0;
+        card.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("button")) return;
+          sx = lastX = e.clientX; sy = e.clientY;
+          st = lastT = performance.now();
+          vel = 0; dragging = true;
+          card.classList.add("is-dragging");
+          card.setPointerCapture?.(e.pointerId);
+        });
+        card.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          const now = performance.now();
+          const dx = e.clientX - sx, dy = e.clientY - sy;
+          const dt = Math.max(8, now - lastT);
+          vel = Math.abs(e.clientX - lastX) / dt;
+          lastX = e.clientX; lastT = now;
+          card.style.transform = `translate3d(${dx}px, ${dy * 0.14}px, 0) rotate(${dx * 0.045}deg)`;
+          if (Math.abs(dx) > 18 && now - lastDragSfx > 165 && vel > 0.12) {
+            lastDragSfx = now;
+            window.fx?.cardSlide(Math.min(1.8, vel * 0.85));
+          }
+        });
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          card.classList.remove("is-dragging");
+          const dx = e.clientX - sx;
+          const totalDt = Math.max(16, performance.now() - st);
+          const releaseSpeed = Math.max(vel, Math.abs(dx) / totalDt);
+          const dir = dx < -65 || (dx < -25 && releaseSpeed > 0.48) ? 1 : (dx > 65 || (dx > 25 && releaseSpeed > 0.48) ? -1 : 0);
+          if (dir !== 0) {
+            const nextIdx = readerIdx + dir;
+            if (nextIdx >= 0 && nextIdx < dates.length) {
+              window.fx?.cardSlide(releaseSpeed);
+              card.style.transition = "transform 0.22s ease-out, opacity 0.22s ease-out";
+              card.style.transform = `translate3d(${dx < 0 ? -360 : 360}px, 18px, 0) rotate(${dx < 0 ? -18 : 18}deg)`;
+              card.style.opacity = "0";
+              setTimeout(() => { readerIdx = nextIdx; renderJournalReader(); }, 200);
+              return;
+            }
+          }
+          card.style.transition = "transform 0.25s cubic-bezier(0.2, 1.3, 0.4, 1)";
+          card.style.transform = "";
+          setTimeout(() => { card.style.transition = ""; }, 260);
+        };
+        card.addEventListener("pointerup", endDrag);
+        card.addEventListener("pointercancel", endDrag);
+      }
+      stage.append(card);
+    }
+    box.append(stage);
+
+    const nav = el("div", "flex items-center justify-between gap-2 mt-3");
+    const newer = el("button", "cal-nav", "‹ Newer"); newer.type = "button"; newer.disabled = readerIdx <= 0;
+    newer.addEventListener("click", () => { if (readerIdx > 0) { window.fx?.cardSlide(0.9); readerIdx--; renderJournalReader(); } });
+    const older = el("button", "cal-nav", "Older ›"); older.type = "button"; older.disabled = readerIdx >= dates.length - 1;
+    older.addEventListener("click", () => { if (readerIdx < dates.length - 1) { window.fx?.cardSlide(0.9); readerIdx++; renderJournalReader(); } });
+    nav.append(newer, el("span", "text-xs text-gray-500", `${readerIdx + 1} of ${dates.length}`), older);
+    box.append(nav);
+  }
+
+  function renderFlipbookReader(box, dates) {
+    box.append(el("p", "text-xs text-gray-500 mb-3", "Spiral flipbook: swipe up on a page to flip to an older entry, or swipe down for newer."));
+    const wrap = el("div", "flipbook-wrap");
+
+    // Top metallic spiral rings
+    const spiral = el("div", "fbk-spiral");
+    spiral.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 12; i++) spiral.append(el("span", "fbk-coil"));
+    wrap.append(spiral);
+
+    const stage = el("div", "fbk-stage");
+    const dk = dates[readerIdx];
+    const hasOlder = readerIdx < dates.length - 1;
+
+    if (hasOlder) {
+      const under = el("div", "fbk-page fbk-under");
+      under.append(el("div", "fbk-under-hint", "Older entry underneath…"), buildEntryBodyNodes(dates[readerIdx + 1]));
+      stage.append(under);
+    }
+
+    const page = el("div", "fbk-page fbk-top");
+    const head = el("div", "fbk-page-head");
+    head.append(el("span", "fbk-page-num", `Page ${readerIdx + 1} of ${dates.length}`));
+    const editBtn = el("button", "cal-nav", "Edit this day"); editBtn.type = "button";
+    editBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    editBtn.addEventListener("click", () => openJournalOn(dk));
+    head.append(editBtn);
+
+    const body = el("div", "fbk-page-body");
+    body.append(buildEntryBodyNodes(dk));
+    const footHint = el("div", "fbk-swipe-cue", hasOlder ? "↑ Swipe up to flip to older page" : "📖 Earliest journal page");
+    page.append(head, body, footHint);
+    stage.append(page);
+    wrap.append(stage);
+    box.append(wrap);
+
+    // Swipe UP to flip page up around the top spiral to an older entry; Swipe DOWN for newer
+    let sy = 0, st = 0, lastY = 0, lastT = 0, vel = 0, dragging = false;
+    page.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      sy = lastY = e.clientY; st = lastT = performance.now();
+      vel = 0; dragging = true;
+      page.classList.add("is-dragging");
+      page.setPointerCapture?.(e.pointerId);
+    });
+    page.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const now = performance.now();
+      const dy = e.clientY - sy;
+      const dt = Math.max(8, now - lastT);
+      vel = Math.abs(e.clientY - lastY) / dt;
+      lastY = e.clientY; lastT = now;
+      if (dy < 0 && hasOlder) {
+        const deg = Math.min(72, Math.abs(dy) * 0.35);
+        page.style.transform = `rotateX(${deg}deg)`;
+      } else if (dy > 0 && readerIdx > 0) {
+        page.style.transform = `translateY(${Math.min(28, dy * 0.22)}px)`;
+      }
+    });
+    const endFlip = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      page.classList.remove("is-dragging");
+      const dy = e.clientY - sy;
+      const totalDt = Math.max(16, performance.now() - st);
+      const speed = Math.max(vel, Math.abs(dy) / totalDt);
+      if ((dy < -50 || (dy < -20 && speed > 0.38)) && hasOlder) {
+        window.fx?.notebookFlip(speed);
+        page.style.transition = "transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.32s ease";
+        page.style.transform = "rotateX(95deg)";
+        page.style.opacity = "0.1";
+        setTimeout(() => { readerIdx++; renderJournalReader(); }, 290);
+        return;
+      }
+      if ((dy > 50 || (dy > 20 && speed > 0.38)) && readerIdx > 0) {
+        window.fx?.notebookFlip(speed);
+        readerIdx--;
+        renderJournalReader();
+        return;
+      }
+      page.style.transition = "transform 0.24s ease";
+      page.style.transform = "";
+      setTimeout(() => { page.style.transition = ""; }, 250);
+    };
+    page.addEventListener("pointerup", endFlip);
+    page.addEventListener("pointercancel", endFlip);
+
+    const nav = el("div", "flex items-center justify-between gap-2 mt-3");
+    const newer = el("button", "cal-nav", "↓ Newer page"); newer.type = "button"; newer.disabled = readerIdx <= 0;
+    newer.addEventListener("click", () => { if (readerIdx > 0) { window.fx?.notebookFlip(0.9); readerIdx--; renderJournalReader(); } });
+    const older = el("button", "cal-nav", "↑ Older page"); older.type = "button"; older.disabled = !hasOlder;
+    older.addEventListener("click", () => {
+      if (!hasOlder) return;
+      window.fx?.notebookFlip(0.9);
+      page.style.transition = "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease";
+      page.style.transform = "rotateX(95deg)";
+      page.style.opacity = "0.1";
+      setTimeout(() => { readerIdx++; renderJournalReader(); }, 270);
+    });
+    nav.append(newer, el("span", "text-xs text-gray-500", `Page ${readerIdx + 1} of ${dates.length}`), older);
+    box.append(nav);
+  }
+
+  function renderJournal() {
+    if (!data) return;
+    const today = todayKey();
+    if (!isDateKey(journalDate) || journalDate > today) journalDate = today;
+    const jd = $("journal-date");
+    if (jd) { jd.max = today; jd.value = journalDate; }
+    const nextBtn = $("journal-next-day");
+    if (nextBtn) nextBtn.disabled = journalDate >= today;
+    const j = $("private-journal");
+    const entry = data.journalEntries?.[journalDate] || "";
+    if (j) { j.maxLength = LIMIT.journal; j.value = entry; }
+    renderMoodPicker();
+    renderSketchTools();
+    setupSketchPad();
+    requestAnimationFrame(() => {
+      if (!data) return;
+      paintStrokesOnCanvas($("journal-sketch-canvas"), data.journalSketches?.[journalDate] || []);
+    });
+    updateJournalStatus(entry);
+  }
+  function renderJournalSectionExtras() {
+    renderJournalReader();
+    renderEmojiRecap();
+    renderJournalHistory();
+  }
+  function renderJournalHistory() {
+    const box = $("journal-history");
+    if (!box || !data) return;
+    box.replaceChildren();
+    const today = todayKey();
+    const [sy, sm] = journalDate.split("-").map(Number);
+    if (!journalCalMonth) journalCalMonth = { y: sy, m: sm - 1 };
+
+    const head = el("div", "cal-head");
+    const mk = (label, aria, fn) => { const b = el("button", "cal-nav", label); b.type = "button"; b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
+    const shiftM = (n) => { const d = new Date(journalCalMonth.y, journalCalMonth.m + n, 1); journalCalMonth = { y: d.getFullYear(), m: d.getMonth() }; renderJournalHistory(); };
+    const title = el("strong", "cal-title", new Date(journalCalMonth.y, journalCalMonth.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }));
+    head.append(mk("‹", "Previous month", () => shiftM(-1)), title, mk("›", "Next month", () => shiftM(1)),
+      mk("Today", "Jump to today", () => openJournalOn(today)));
+    box.append(head);
+
+    const grid = el("div", "cal-grid j-cal-grid");
+    for (const d of ["M", "T", "W", "T", "F", "S", "S"]) grid.append(el("div", "cal-dow", d));
+    const offset = (new Date(journalCalMonth.y, journalCalMonth.m, 1).getDay() + 6) % 7;
+    const dim = new Date(journalCalMonth.y, journalCalMonth.m + 1, 0).getDate();
+    for (let i = 0; i < offset; i++) grid.append(el("div", "cal-empty"));
+
+    for (let d = 1; d <= dim; d++) {
+      const k = `${journalCalMonth.y}-${pad2(journalCalMonth.m + 1)}-${pad2(d)}`;
+      const future = k > today;
+      const hasText = !!data.journalEntries[k]?.trim();
+      const hasSketch = !!data.journalSketches?.[k]?.length;
+      const moods = data.journalMoods?.[k] || [];
+      const has = hasText || hasSketch || moods.length > 0;
+      const cls = "cal-day j-cal-day" + (k === today ? " today" : "") + (future ? " future" : "") + (has ? " has-entry" : "") + (k === journalDate ? " is-selected" : "");
+      const cell = future ? el("div", cls) : el("button", cls);
+      if (!future) {
+        cell.type = "button";
+        cell.addEventListener("click", () => openJournalOn(k));
+      }
+      cell.setAttribute("aria-label", `${k}${has ? ", has journal entry" : ""}`);
+      cell.append(el("span", "cal-num", String(d)));
+      if (has) cell.append(el("span", "cal-dot", moods[0] || "📓"));
+      grid.append(cell);
+    }
+    box.append(grid);
+  }
+  async function openJournalOn(dateKey) {
+    const today = todayKey();
+    const target = isDateKey(dateKey) && dateKey <= today ? dateKey : today;
+    if (key && dirty) await flush();
+    journalDate = target;
+    const [y, m] = target.split("-").map(Number);
+    journalCalMonth = { y, m: m - 1 };
+    const dates = getAllJournalDatesDesc();
+    const foundIdx = dates.indexOf(target);
+    if (foundIdx >= 0) readerIdx = foundIdx;
+    if (activeSection !== "journal") await switchDockSection("journal");
+    else { renderJournal(); renderJournalSectionExtras(); }
+  }
+  async function shiftJournalDate(delta) {
+    const next = keyFromNum(dayNum(journalDate) + delta);
+    if (next > todayKey()) return;
+    await openJournalOn(next);
   }
 
   // ---------- rendering ----------
@@ -386,8 +1370,22 @@
         mid.append(el("span", "dock-row-text" + (checked ? " is-done" : ""), `${cfg.icon} ${item.text}`));
         mid.append(el("small", "dock-row-hint", `🔥 ${cur} day${cur === 1 ? "" : "s"} in a row · ${nx - cur} to ${mLabel(nx)}`));
       } else if (cfg.kind === "goal") {
-        checked = item.done;
+        const pct = item.done ? 100 : clampInt(item.progress, 0, 100);
+        checked = item.done || pct >= 100;
         mid.append(el("span", "dock-row-text" + (checked ? " is-done" : ""), `${cfg.icon} ${item.text}`));
+        const progRow = el("div", "goal-item-prog");
+        const track = el("div", "goal-mini-track");
+        const fill = el("div", "goal-mini-fill"); fill.style.width = `${pct}%`;
+        track.append(fill);
+        const pctTag = el("span", "goal-pct-tag", `${pct}%`);
+        const minus = el("button", "goal-step-btn", "−25%"); minus.type = "button";
+        minus.dataset.act = "goal-step"; minus.dataset.list = name; minus.dataset.id = item.id; minus.dataset.delta = "-25";
+        minus.disabled = pct <= 0;
+        const plus = el("button", "goal-step-btn", "+25%"); plus.type = "button";
+        plus.dataset.act = "goal-step"; plus.dataset.list = name; plus.dataset.id = item.id; plus.dataset.delta = "25";
+        plus.disabled = pct >= 100;
+        progRow.append(track, pctTag, minus, plus);
+        mid.append(progRow);
       } else {
         const n = daysFree(item), nx = nextMilestone(n);
         mid.append(el("span", "dock-row-text", `${cfg.icon} ${item.text}`));
@@ -413,34 +1411,12 @@
       box.append(row);
     }
   }
-  const money = new Intl.NumberFormat(undefined, { style: "currency", currency: "ZMW" });
-  const fmt = (minor) => money.format(minor / 100);
-  function renderFinance() {
-    if (!data) return;
-    const set = (id, minor) => { const i = $(id); if (i) i.value = minor ? String(minor / 100) : ""; };
-    set("monthly-income", data.incomeMinor); set("total-savings", data.savingsMinor); set("savings-goal", data.goalMinor);
-    const box = $("financial-summary"); if (!box) return;
-    box.replaceChildren(
-      el("p", "", `💵 Monthly income: ${fmt(data.incomeMinor)}`),
-      el("p", "", `🏦 Total savings: ${fmt(data.savingsMinor)}`));
-    if (data.goalMinor > 0) box.append(el("p", "", `🎯 Savings goal: ${fmt(data.goalMinor)}`));
-    if (data.incomeMinor > 0) box.append(el("p", "", `⏱ Your savings equal about ${(data.savingsMinor / data.incomeMinor).toFixed(1)} months of income`));
-  }
+
   function renderAll() {
-    const j = $("private-journal");
-    if (j && data) { j.maxLength = LIMIT.journal; j.value = data.journal; }
+    renderJournal();
+    renderJournalSectionExtras();
     for (const name of Object.keys(LISTS)) renderList(name);
-    renderFinance();
     renderVisuals();
-  }
-  function parseMoney(input) {
-    if (!input) return 0;
-    if (input.validity?.badInput) return null;
-    const s = input.value.replace(/[,\s]/g, "");
-    if (s === "") return 0;
-    if (!/^\d{1,12}(\.\d{1,2})?$/.test(s)) return null;
-    const [whole, frac = ""] = s.split(".");
-    return Number(whole) * 100 + Number((frac + "00").slice(0, 2));
   }
 
   // ---------- list actions ----------
@@ -454,7 +1430,7 @@
     if (data[name].length >= LIMIT.items) return toast(`This list is full (${LIMIT.items} items). Delete some first.`);
     if (data[name].some((i) => i.text.toLowerCase() === text.toLowerCase())) return toast("That is already on the list");
     const today = todayKey();
-    data[name].push({ id: uid(), text, createdAt: Date.now(), done: false, doneAt: "", days: [], startedOn: today, since: today, slips: [], best: 0, celebrated: [] });
+    data[name].push({ id: uid(), text, createdAt: Date.now(), done: false, doneAt: "", progress: 0, days: [], startedOn: today, since: today, slips: [], best: 0, celebrated: [] });
     input.value = "";
     renderList(name); renderVisuals();
     await commit();
@@ -475,12 +1451,22 @@
   function toggleDayById(id, dayKey) {
     for (const name of ["goodHabits", "resolutions"]) if (data?.[name].some((i) => i.id === id)) return toggleDay(name, id, dayKey);
   }
-  async function toggleGoal(name, id, checked) {
+  async function setGoalProgress(name, id, nextPct) {
     if (!requireOpen()) return;
     const item = findItem(name, id); if (!item) return;
-    item.done = checked; item.doneAt = checked ? todayKey() : "";
-    renderList(name);
+    const wasDone = item.done;
+    const pct = clampInt(nextPct, 0, 100);
+    item.progress = pct;
+    item.done = pct >= 100;
+    item.doneAt = item.done ? todayKey() : "";
+    renderList(name); renderVisuals();
     await commit();
+    if (!wasDone && item.done && !saveFailed) {
+      window.fx?.celebrate({ title: "🎯 Goal achieved!", text: `${item.text} — 100% complete!`, power: 6 });
+    }
+  }
+  async function toggleGoal(name, id, checked) {
+    return setGoalProgress(name, id, checked ? 100 : 0);
   }
   async function slipHabit(name, id) {
     if (!requireOpen()) return;
@@ -595,16 +1581,21 @@
   }
 
   // ---------- opening ----------
-  let pendingTarget = "dock";
+  let pendingSection = "calendar";
   function enterDock() {
-    const target = pendingTarget; pendingTarget = "dock";
-    window.switchTab?.(target);
+    const sec = pendingSection || "calendar";
+    pendingSection = "calendar";
+    journalDate = todayKey();
+    const [y, m] = journalDate.split("-").map(Number);
+    journalCalMonth = { y, m: m - 1 };
+    window.switchTab?.("dock");
+    try { document.dispatchEvent(new CustomEvent("dock:open", { detail: { target: sec } })); } catch { /* ignore */ }
     renderAll();
+    switchDockSection(sec);
     setStatus("Unlocked · encrypted on this device");
     bump();
     checkBadMilestones();
-    if (target !== "dock" && !window.FM) toast("The Money Manager files did not load. Please refresh the page, and check the finance files are uploaded.");
-    if (target !== "dock") { try { document.dispatchEvent(new CustomEvent("dock:open", { detail: { target } })); } catch { /* ignore */ } }
+    if (sec === "money" && !window.FM) toast("The Money Manager files did not load. Please refresh the page, and check the finance files are uploaded.");
   }
   function openDock() {
     if (!window.crypto?.subtle) return toast("This browser cannot do the encryption the private dock needs. Try a current browser over https.");
@@ -619,16 +1610,78 @@
   function injectUI() {
     const tab = $("tab-dock");
     if (tab && !$("dock-toolbar")) {
-      const bar = el("div", "flex flex-wrap items-center gap-2 mb-4 text-sm");
+      const bar = el("div", "flex flex-wrap items-center gap-2 mb-3 text-sm");
       bar.id = "dock-toolbar";
       const status = el("span", "mr-auto text-gray-500"); status.id = "dock-status"; status.setAttribute("role", "status");
       bar.append(status);
       for (const [act, label] of [["lock", "Lock now"], ["backup", "Backup"], ["restore", "Restore"], ["passcode", "Change passcode"]]) {
         const b = el("button", "px-3 py-1 bg-gray-100 rounded-lg", label); b.type = "button"; b.dataset.dock = act; bar.append(b);
       }
+
+      // Streamlined section bar: current title + Calendar shortcut + sequential Next flow link
+      const secBar = el("div", "dock-section-bar flex flex-wrap items-center justify-between gap-2 mb-4");
+      secBar.id = "dock-section-bar";
+      const secName = el("span", "dock-section-name", "📅 Calendar & Goal Progress");
+      secName.id = "dock-section-name";
+      const navGroup = el("div", "flex items-center gap-1.5 ml-auto");
+      const backCal = el("button", "dock-flow-btn hidden", "← Calendar");
+      backCal.type = "button"; backCal.id = "dock-back-cal";
+      backCal.addEventListener("click", () => switchDockSection("calendar"));
+      const nextSec = el("button", "dock-flow-btn is-next", "Next: Journal ›");
+      nextSec.type = "button"; nextSec.id = "dock-next-sec";
+      nextSec.addEventListener("click", () => switchDockSection(nextSec.dataset.nextSec || "journal"));
+      navGroup.append(backCal, nextSec);
+      secBar.append(secName, navGroup);
+
       const h = tab.querySelector("h2");
-      (h ? h.after(bar) : tab.prepend(bar));
+      if (h) { h.after(bar); bar.after(secBar); }
+      else { tab.prepend(secBar); tab.prepend(bar); }
     }
+
+    // Dock's own blow-up icon button (same look & spring animation as the home page floatbar)
+    if (tab && !$("dock-fb-root")) {
+      dockFbToggle = el("button", "fb-toggle", "✨");
+      dockFbToggle.type = "button";
+      dockFbToggle.setAttribute("aria-expanded", "false");
+      dockFbToggle.setAttribute("aria-controls", "dock-fb-items");
+      dockFbToggle.setAttribute("aria-label", "Open dock sections menu");
+      dockFbToggle.addEventListener("click", () => setDockFbOpen(dockFbRoot.dataset.open !== "true"));
+
+      dockFbList = el("div", "fb-items");
+      dockFbList.id = "dock-fb-items";
+      dockFbList.setAttribute("role", "menu");
+      DOCK_SECTIONS.forEach((sec, i) => {
+        const itemBtn = el("button", "fb-item" + (sec.id === activeSection ? " is-active" : ""));
+        itemBtn.type = "button";
+        itemBtn.setAttribute("role", "menuitem");
+        itemBtn.style.setProperty("--i", String(i));
+        itemBtn.dataset.dockSec = sec.id;
+        itemBtn.addEventListener("click", () => switchDockSection(sec.id));
+        const ic = el("span", "fb-ic", sec.icon); ic.setAttribute("aria-hidden", "true");
+        const tag = el("span", "fb-tag", sec.label);
+        itemBtn.append(ic, tag);
+        dockFbList.append(itemBtn);
+      });
+
+      dockFbRoot = el("div", "fb dock-fb");
+      dockFbRoot.id = "dock-fb-root";
+      dockFbRoot.dataset.open = "false";
+      dockFbRoot.append(dockFbToggle, dockFbList);
+      tab.append(dockFbRoot);
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && dockFbRoot.dataset.open === "true") {
+          setDockFbOpen(false);
+          dockFbToggle.focus();
+        }
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (dockFbRoot.dataset.open === "true" && !dockFbRoot.contains(e.target)) {
+          setDockFbOpen(false);
+        }
+      });
+    }
+
     if (!$("dock-restore-file")) {
       const f = el("input", "hidden"); f.type = "file"; f.id = "dock-restore-file"; f.accept = "application/json,.json";
       f.addEventListener("change", () => { restore(f.files[0]); f.value = ""; });
@@ -643,7 +1696,6 @@
     addLink("dock-first-setup-modal", "restore", "Restore from a backup file");
     addLink("dock-unlock-modal", "restore", "Restore from a backup file");
     addLink("dock-unlock-modal", "erase", "Forgot your passcode? Erase this dock and start over");
-    for (const id of ["monthly-income", "total-savings", "savings-goal"]) { $(id)?.setAttribute("step", "0.01"); $(id)?.setAttribute("min", "0"); }
   }
 
   function init() {
@@ -662,9 +1714,10 @@
       const msg = await setup($("first-dock-key-1").value.trim(), $("first-dock-key-2").value.trim());
       if (msg) return alert(msg);
       $("first-dock-key-1").value = ""; $("first-dock-key-2").value = "";
+      localStorage.setItem(NOTICE_KEY, "true");
       hide("dock-first-setup-modal");
-      alert("Your private dock passcode is set. Please remember it: it cannot be recovered. Use Backup inside the dock to keep a safe copy.");
-      openDock();
+      toast("Private dock created & encrypted on this device. Use Backup anytime.");
+      enterDock();
     }));
     $("accept-dock-warning")?.addEventListener("click", () => {
       localStorage.setItem(NOTICE_KEY, "true");
@@ -683,22 +1736,46 @@
       $(inputId)?.addEventListener("keydown", (e) => { if (e.key === "Enter") $(btnId)?.click(); });
     }
 
-    // Journal: autosaves 1 second after you stop typing
+    // Per-day Journal: autosaves 1 second after you stop typing + date switcher
     const journal = $("private-journal");
     journal?.addEventListener("input", () => {
       if (!key || !data) return;
-      data.journal = journal.value.slice(0, LIMIT.journal);
+      saveJournalBuffer(journal.value);
       dirty = true; setStatus("Unsaved changes…");
-      clearTimeout(debounce); debounce = setTimeout(save, 1000);
+      const st = $("journal-entry-status");
+      if (st) st.textContent = "Typing…";
+      clearTimeout(debounce);
+      debounce = setTimeout(async () => {
+        await save();
+        if (!saveFailed) { updateJournalStatus(journal.value); renderJournalSectionExtras(); }
+      }, 1000);
     });
     $("save-journal")?.addEventListener("click", async () => {
       if (!requireOpen()) return;
-      data.journal = journal.value.slice(0, LIMIT.journal);
+      saveJournalBuffer(journal.value);
       await commit();
-      if (!saveFailed) toast("Private journal saved");
+      if (!saveFailed) {
+        updateJournalStatus(journal.value);
+        renderJournalSectionExtras();
+        toast("Private journal saved");
+      }
+    });
+    let lastPhoneMode = isPhoneJournalUI();
+    window.addEventListener("resize", () => {
+      if (!key || !data || activeSection !== "journal") return;
+      paintStrokesOnCanvas($("journal-sketch-canvas"), data?.journalSketches?.[journalDate] || []);
+      const curPhone = isPhoneJournalUI();
+      if (curPhone !== lastPhoneMode) { lastPhoneMode = curPhone; renderJournalReader(); }
+    });
+    $("journal-prev-day")?.addEventListener("click", () => shiftJournalDate(-1));
+    $("journal-next-day")?.addEventListener("click", () => shiftJournalDate(1));
+    $("journal-today-btn")?.addEventListener("click", () => openJournalOn(todayKey()));
+    $("journal-date")?.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (isDateKey(val)) openJournalOn(val);
     });
 
-    // Lists: add (button or Enter), tick, slip, delete
+    // Lists: add (button or Enter), tick, goal step, slip, delete
     for (const [name, cfg] of Object.entries(LISTS)) {
       $(cfg.add)?.addEventListener("click", () => addItem(name));
       $(cfg.input)?.addEventListener("keydown", (e) => { if (e.key === "Enter") addItem(name); });
@@ -714,23 +1791,22 @@
       const t = e.target.closest("[data-act]"); if (!t) return;
       if (t.dataset.act === "delete") removeItem(t.dataset.list, t.dataset.id);
       else if (t.dataset.act === "slip") slipHabit(t.dataset.list, t.dataset.id);
+      else if (t.dataset.act === "goal-step") {
+        const item = findItem(t.dataset.list, t.dataset.id);
+        if (item) {
+          const cur = item.done ? 100 : clampInt(item.progress, 0, 100);
+          setGoalProgress(t.dataset.list, t.dataset.id, cur + Number(t.dataset.delta || 0));
+        }
+      }
     });
 
-    $("save-finances")?.addEventListener("click", async () => {
-      if (!requireOpen()) return;
-      const inc = parseMoney($("monthly-income")), sav = parseMoney($("total-savings")), goal = parseMoney($("savings-goal"));
-      if (inc === null || sav === null || goal === null) return toast("Please enter valid amounts: numbers only, up to 2 decimals");
-      data.incomeMinor = inc; data.savingsMinor = sav; data.goalMinor = goal;
-      const t = todayKey(), at = data.log.findIndex((e) => e.d === t);
-      if (at >= 0) data.log[at].m = sav; else data.log = [...data.log, { d: t, m: sav }].slice(-LIMIT.days);
-      let reached = false;
-      if (goal > 0 && sav >= goal) { if (data.goalCelebrated !== goal) { reached = true; data.goalCelebrated = goal; } }
-      else data.goalCelebrated = 0;                // below the goal: ready to celebrate again later
-      renderFinance(); renderVisuals();
-      await commit();
-      if (saveFailed) return;
-      if (reached) window.fx?.celebrate({ title: "🎯 Savings goal reached!", text: `You saved ${fmt(sav)}. That is real discipline.`, power: 9 });
-      else toast("Financial data saved");
+    // Refresh calendar / goal graph whenever Money Manager saves
+    document.addEventListener("finance:saved", () => {
+      if (key && data && activeSection === "calendar") renderVisuals();
+    });
+    document.addEventListener("social:updated", renderDockBetaShare);
+    document.addEventListener("app:tab", (e) => {
+      if (e.detail?.tab === "dock") renderDockBetaShare();
     });
 
     // Safety nets
@@ -762,9 +1838,12 @@
       return !saveFailed;
     },
   };
-  const openTarget = (target) => { pendingTarget = typeof target === "string" ? target : "dock"; return openDock(); };
+  const openTarget = (target) => {
+    pendingSection = typeof target === "string" && DOCK_SECTIONS.some((s) => s.id === target) ? target : "calendar";
+    return openDock();
+  };
   window.openDock = openTarget;
-  window.dockApi = { open: openTarget, lock, exists, erase: wipe, ext };
+  window.dockApi = { open: openTarget, switchSection: switchDockSection, openJournalOn, lock, exists, erase: wipe, ext };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

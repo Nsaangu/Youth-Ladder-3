@@ -48,6 +48,7 @@
   FM.save = async () => {
     const ok = await window.dockApi?.ext.write("finance", fin);
     if (!ok) FM.toast("Could not save. Please check your dock is unlocked.");
+    else { try { document.dispatchEvent(new CustomEvent("finance:saved")); } catch { /* ignore */ } }
     return ok;
   };
 
@@ -383,7 +384,7 @@
     stack.length = 0; cur = { page: "home", params: {} };
     draw();
   }
-  document.addEventListener("dock:open", (e) => { if (e.detail?.target === "money") start(); });
+  document.addEventListener("dock:open", () => start());
   document.addEventListener("dock:locked", () => { fin = null; stack.length = 0; $("money-root")?.replaceChildren(); });
   FM.start = start;
 })();

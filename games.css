@@ -1,0 +1,704 @@
+/* ============================================================
+   Youth Ladder Zambia: games.css
+   11 African Board Games lobby, tabletop boards, and live spectator view.
+   ============================================================ */
+
+.comm-subnav {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: #f3f4f6;
+  border: 1.5px solid rgba(43, 43, 43, 0.2);
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.comm-subnav-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #4b5563;
+  background: transparent;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+}
+
+.comm-subnav-btn.is-active {
+  background: #ffffff;
+  color: #1f2937;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.ag-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ag-header-card {
+  background: #fffdf7;
+  border: 2px solid rgba(43, 43, 43, 0.8);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  box-shadow: 3px 4px 0 rgba(43, 43, 43, 0.12);
+}
+
+.ag-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ag-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.ag-capacity {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.ag-capacity.is-full {
+  color: #b91c1c;
+}
+
+.ag-section-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #57534e;
+  margin-bottom: 0.5rem;
+}
+
+/* ---------- Live Active Tables (Max 5) ---------- */
+.ag-tables-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+.ag-table-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #ffffff;
+  border: 1.5px solid rgba(43, 43, 43, 0.25);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.ag-table-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 12rem;
+  flex: 1;
+}
+
+.ag-table-title {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #1f2937;
+}
+
+.ag-table-sub {
+  font-size: 0.82rem;
+  color: #57534e;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-table-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: #374151;
+}
+
+.ag-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ag-btn {
+  min-height: 44px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 11px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 2px solid #2b2b2b;
+  background: #0f766e;
+  color: #ffffff;
+  box-shadow: 2px 2px 0 #2b2b2b;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.15s ease;
+}
+
+.ag-btn:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: none;
+}
+
+.ag-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.ag-btn.secondary {
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.ag-btn.danger {
+  background: #be123c;
+  color: #ffffff;
+}
+
+/* ---------- 11 African Board Games Catalog ---------- */
+.ag-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.7rem;
+}
+
+.ag-game-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: #ffffff;
+  border: 1.5px solid rgba(43, 43, 43, 0.25);
+  border-radius: 14px;
+  padding: 0.85rem;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.ag-game-card:hover {
+  border-color: #92400e;
+}
+
+.ag-game-name {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #1f2937;
+}
+
+.ag-game-origin {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #92400e;
+  margin-top: 0.1rem;
+}
+
+.ag-game-desc {
+  font-size: 0.82rem;
+  color: #4b5563;
+  line-height: 1.35;
+  margin-top: 0.3rem;
+}
+
+/* ---------- Active Game Arena ---------- */
+.ag-arena {
+  background: #3e2723;
+  color: #fef3c7;
+  border: 2px solid #2b2b2b;
+  border-radius: 18px;
+  padding: 1rem;
+  box-shadow: 0 10px 24px rgba(43, 24, 16, 0.22);
+}
+
+.ag-arena-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(254, 243, 199, 0.2);
+}
+
+.ag-arena-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fffbeb;
+}
+
+.ag-arena-sub {
+  font-size: 0.8rem;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-players-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+
+.ag-seat-box {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+}
+
+.ag-seat-box.is-turn {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+}
+
+.ag-seat-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid #fffbeb;
+}
+
+.ag-seat-badge.p1 {
+  background: #b45309;
+  box-shadow: inset 0 0 0 5px #fde68a;
+}
+
+.ag-seat-badge.p2 {
+  background: #0f766e;
+  box-shadow: inset 0 0 0 4px #ccfbf1;
+}
+
+.ag-hud-status {
+  background: rgba(255, 251, 235, 0.96);
+  color: #292524;
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.8rem;
+  font-size: 0.88rem;
+}
+
+.ag-hud-status strong {
+  display: block;
+  font-size: 0.95rem;
+  color: #1c1917;
+}
+
+.ag-hud-scores {
+  font-size: 0.78rem;
+  color: #57534e;
+  margin-top: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-board-stage {
+  background: #f6ebd4;
+  border-radius: 14px;
+  padding: 0.8rem;
+  border: 2px solid #78350f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* SVG Boards */
+.ag-svg-board {
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+  display: block;
+  touch-action: manipulation;
+}
+
+.ag-fano-svg {
+  max-width: 500px;
+}
+
+/* Grid Boards (Seega 5x5, Dara & Yote 5x6) */
+.ag-grid {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.ag-grid-5 {
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+}
+
+.ag-grid-6 {
+  grid-template-columns: repeat(6, minmax(44px, 1fr));
+  max-width: 430px;
+}
+
+.ag-cell {
+  aspect-ratio: 1 / 1;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2px solid #92400e;
+  background: #fdf6e7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.ag-cell:disabled {
+  cursor: default;
+}
+
+.ag-cell.is-sanctuary {
+  background: #fef08a;
+}
+
+.ag-cell.is-legal {
+  background: #fde68a;
+  border-color: #d97706;
+  box-shadow: inset 0 0 0 2px #d97706;
+}
+
+.ag-cell.is-capture {
+  background: #fee2e2;
+  border-color: #dc2626;
+  box-shadow: inset 0 0 0 2px #dc2626;
+}
+
+.ag-cell.is-sel {
+  background: #fef3c7;
+  box-shadow: 0 0 0 3px #f59e0b;
+}
+
+.ag-center-mark {
+  font-size: 1.1rem;
+  color: #a16207;
+}
+
+.ag-disc {
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  display: block;
+  border: 2px solid #292524;
+}
+
+.ag-disc.p1 {
+  background: radial-gradient(circle at 35% 35%, #fbbf24, #b45309);
+  box-shadow: inset 0 0 0 4px #fef3c7;
+}
+
+.ag-disc.p2 {
+  background: radial-gradient(circle at 35% 35%, #2dd4bf, #0f766e);
+  box-shadow: inset 0 0 0 4px #134e4a;
+}
+
+/* 2x6 Mancala (Oware & Ayoayo) */
+.ag-mancala-wrap {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.ag-store {
+  width: 52px;
+  min-height: 112px;
+  border-radius: 14px;
+  border: 2px solid #78350f;
+  background: #e7d3ad;
+  color: #292524;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-store.p1 { border-color: #b45309; }
+.ag-store.p2 { border-color: #0f766e; }
+.ag-store-lbl { font-size: 0.72rem; font-weight: 800; }
+.ag-store strong { font-size: 1.25rem; }
+
+.ag-mancala-grid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ag-mancala-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(44px, 1fr));
+  gap: 0.4rem;
+}
+
+.ag-pit {
+  min-height: 58px;
+  min-width: 44px;
+  border-radius: 999px;
+  border: 2px solid #78350f;
+  background: #ead7b7;
+  color: #1c1917;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.ag-pit.p1 { border-color: #92400e; }
+.ag-pit.p2 { border-color: #115e59; }
+.ag-pit.is-legal {
+  background: #fef3c7;
+  box-shadow: 0 0 0 2px #d97706;
+}
+.ag-pit.is-legal:hover { transform: translateY(-2px); }
+.ag-pit:disabled { opacity: 0.78; cursor: default; }
+
+.ag-pit-num {
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-seed-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 30px;
+}
+
+.ag-seed-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #57534e;
+}
+
+/* 4x8 Bao Board */
+.ag-bao-wrap, .ag-fano-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ag-bao-grid {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ag-bao-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(36px, 1fr));
+  gap: 0.32rem;
+}
+
+.ag-bao-row.is-mid {
+  padding-bottom: 0.55rem;
+  border-bottom: 2px dashed #92400e;
+}
+
+.ag-bao-pit {
+  min-height: 46px;
+  border-radius: 50%;
+  border: 2px solid #78350f;
+  background: #ead7b7;
+  color: #1c1917;
+  font-weight: 800;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ag-bao-pit.is-legal {
+  background: #fef3c7;
+  border-color: #d97706;
+}
+
+.ag-bao-pit.is-sel {
+  background: #fde68a;
+  box-shadow: 0 0 0 3px #b45309;
+}
+
+.ag-bao-pit:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.ag-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ag-choice-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 2px solid #2b2b2b;
+  background: #b45309;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ag-choice-btn.alt {
+  background: #ffffff;
+  color: #1f2937;
+}
+
+/* Spectator Hype & Rules Bar */
+.ag-spectator-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(254, 243, 199, 0.2);
+}
+
+.ag-spectator-stats {
+  font-size: 0.82rem;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-rules-box {
+  margin-top: 0.7rem;
+  font-size: 0.82rem;
+  color: #fef3c7;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .ag-mancala-wrap {
+    flex-direction: column;
+  }
+  .ag-store {
+    width: 100%;
+    min-height: 44px;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 0 1rem;
+  }
+  .ag-bao-row {
+    grid-template-columns: repeat(8, minmax(30px, 1fr));
+    gap: 0.22rem;
+  }
+  .ag-bao-pit {
+    min-height: 44px;
+    font-size: 0.8rem;
+  }
+}
+
+/* ---------- Single Game-Page Ad Spot & Per-Account Opt-Out ---------- */
+.ag-ad-card {
+  margin-top: 1rem;
+  background: #fffdf7;
+  border: 1.5px solid rgba(43, 43, 43, 0.22);
+  border-radius: 14px;
+  padding: 0.8rem 0.95rem;
+}
+
+.ag-ad-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.ag-ad-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #78716c;
+}
+
+.ag-ad-optout {
+  min-height: 36px;
+  padding: 0.2rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(43, 43, 43, 0.28);
+  background: #ffffff;
+  color: #44403c;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ag-ad-optout:hover {
+  background: #f5f5f4;
+}
+
+.ag-ad-frame {
+  min-height: 90px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fafaf9;
+  border: 1px dashed rgba(43, 43, 43, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.6rem;
+}
+
+.ag-ad-frame.is-live {
+  border-style: solid;
+  border-color: rgba(43, 43, 43, 0.12);
+  padding: 0;
+  display: block;
+}
+
+.ag-ad-offbar {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background: #f5f5f4;
+  font-size: 0.8rem;
+  color: #57534e;
+}
+
