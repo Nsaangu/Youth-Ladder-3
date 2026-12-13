@@ -5,7 +5,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node -e \"console.log('Static site ready')\"",
-    "lint": "node -c server.js && node -c app-logic.js && node -c config.js && node -c dock.js && node -c dock-visuals.js && node -c finance-core.js && node -c finance-ui.js && node -c finance-pages.js && node -c floatbar.js && node -c fx.js && node -c social.js && node -c games-engine.js && node -c games-ui.js && node -c tailwind-config.js"
+    "lint": "node -c server.js && node -c app-logic.js && node -c config.js && node -c dock.js && node -c dock-visuals.js && node -c finance-core.js && node -c finance-ui.js && node -c finance-pages.js && node -c floatbar.js && node -c fx.js && node -c social.js && node -c games-engine.js && node -c games-ui.js && node -c api/index.js && node -c tailwind-config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2",

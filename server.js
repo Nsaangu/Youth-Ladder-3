@@ -629,6 +629,10 @@ app.use((err, req, res, _next) => {
   res.status(500).send('Server error');
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Youth Ladder Zambia running at http://${HOST}:${PORT}`);
-});
+if (require.main === module || !process.env.VERCEL) {
+  app.listen(PORT, HOST, () => {
+    console.log(`Youth Ladder Zambia running at http://${HOST}:${PORT}`);
+  });
+}
+
+module.exports = app;
