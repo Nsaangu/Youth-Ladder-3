@@ -47,18 +47,101 @@ function paintNotices() {
     row.append(p, b); return row;
   }));
 }
-// A computer clock that is wrong makes a brand-new login look already expired, which signs people out
-// straight after they log in. Laptops and PCs with a wrong clock or time zone are the usual cause.
-// We compare this computer's clock with the time the server stamped on the login.
+// A computer clock that is wrong breaks logins: a brand-new login looks already expired (or "from the
+// future"), so people get signed straight out. Laptops and PCs with a wrong clock or time zone are the
+// usual cause. We now check the clock BEFORE login (against the server's time), not just after it.
+const CLOCK_LIMIT_SECS = 120;       // more than 2 minutes out of step = show a warning
+let clockSkewSecs = null;           // seconds this computer is AHEAD of the server (negative = behind); null = unknown
+let lastClockCheck = 0;
 let intentionalSignOut = false;
+
+function clockMessage(skew) {
+  const abs = Math.abs(skew), mins = Math.round(abs / 60);
+  const size = mins >= 90 ? `${Math.round(mins / 60)} hour(s)` : `${Math.max(mins, 1)} minute(s)`;
+  // Almost-exact whole hours usually means the time ZONE is wrong rather than the clock itself.
+  const zoneHint = abs >= 3300 && Math.abs(abs - Math.round(abs / 3600) * 3600) <= 300
+    ? "The difference is almost exact hours, so the time zone is probably set wrong. " : "";
+  return `This computer's clock is about ${size} ${skew > 0 ? "ahead of" : "behind"} the real time. ${zoneHint}` +
+    `That can stop you logging in, or sign you out right after you log in. Please turn on "Set time automatically" and ` +
+    `"Set time zone automatically" (Windows: Settings, Time & language, Date & time, then Sync now).`;
+}
+const clockIsOff = () => clockSkewSecs !== null && Math.abs(clockSkewSecs) > CLOCK_LIMIT_SECS;
+
+// Ask our server what time it is and compare, allowing for the network round trip.
+// Falls back to the HTTP "Date" header if /api/time is not available (for example on a static host).
+async function measureClockSkew() {
+  const attempts = [
+    { url: "/api/time?t=" + Date.now(), method: "GET", json: true },
+    { url: location.pathname || "/", method: "HEAD", json: false },
+  ];
+  for (const a of attempts) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const t0 = Date.now();
+      const resp = await fetch(a.url, { method: a.method, cache: "no-store", signal: ctrl.signal });
+      const t1 = Date.now();
+      if (!resp.ok) continue;
+      let serverMs = NaN;
+      if (a.json) serverMs = Number((await resp.json()).now);
+      if (!Number.isFinite(serverMs)) serverMs = Date.parse(resp.headers.get("Date") || "");
+      if (!Number.isFinite(serverMs)) continue;
+      return Math.round(((t0 + t1) / 2 - serverMs) / 1000);
+    } catch { /* try the next method */ }
+    finally { clearTimeout(timer); }
+  }
+  return null;   // offline or blocked: say nothing rather than guess
+}
+
+// Shows the same warning inside the login / register windows (they sit on top of the page banner).
+function paintClockWarnings() {
+  for (const id of ["login-modal", "role-login-modal", "register-modal"]) {
+    const card = $(id)?.firstElementChild;
+    if (!card) continue;
+    let box = card.querySelector(".clock-warn");
+    if (!clockIsOff()) { box?.remove(); continue; }
+    if (!box) {
+      box = document.createElement("div"); box.className = "clock-warn"; box.setAttribute("role", "alert");
+      const p = document.createElement("p");
+      const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "I fixed it, check again";
+      btn.addEventListener("click", async () => {
+        btn.disabled = true; btn.textContent = "Checking…";
+        await runClockCheck({ force: true });
+        btn.disabled = false; btn.textContent = "I fixed it, check again";   // if the clock is now right, the box is removed
+      });
+      box.append(p, btn); card.prepend(box);
+    }
+    box.querySelector("p").textContent = clockMessage(clockSkewSecs);
+  }
+}
+
+async function runClockCheck({ force = false } = {}) {
+  if (!force && clockSkewSecs !== null && Date.now() - lastClockCheck < 5 * 60 * 1000) return clockSkewSecs;
+  lastClockCheck = Date.now();
+  const skew = await measureClockSkew();
+  if (skew === null) return clockSkewSecs;
+  clockSkewSecs = skew;
+  if (clockIsOff()) setNotice("clock", clockMessage(skew)); else clearNotice("clock");
+  paintClockWarnings();
+  return skew;
+}
+
+// Extra sentence for failed login / code messages, so a clock problem is not mistaken for a wrong password.
+async function clockNote() {
+  await runClockCheck();
+  return clockIsOff() ? "\n\nAlso: " + clockMessage(clockSkewSecs) : "";
+}
+
+// After login we can also read the time the server stamped inside the login token.
 function checkClock(session) {
   try {
     const iat = JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iat;
     if (!iat) return;
-    const skew = Math.round(Date.now() / 1000 - iat), mins = Math.round(Math.abs(skew) / 60);
-    if (Math.abs(skew) > 120) {
-      setNotice("clock", `This computer's clock is about ${mins >= 90 ? Math.round(mins / 60) + " hour(s)" : mins + " minute(s)"} ${skew > 0 ? "ahead of" : "behind"} the real time. That can sign you out right after you log in. Please turn on "Set time automatically" and "Set time zone automatically" (Windows: Settings, Time & language, Date & time, then Sync now), then reload the page.`);
-    } else clearNotice("clock");
+    const skew = Math.round(Date.now() / 1000 - iat);
+    if (Math.abs(skew) > CLOCK_LIMIT_SECS) {
+      clockSkewSecs = skew; lastClockCheck = Date.now();
+      setNotice("clock", clockMessage(skew)); paintClockWarnings();
+    } else { clockSkewSecs = skew; clearNotice("clock"); paintClockWarnings(); }
   } catch { /* not a normal token: ignore */ }
 }
 try { localStorage.setItem("__ylz", "1"); localStorage.removeItem("__ylz"); }
@@ -289,7 +372,7 @@ function switchTab(tabName) {
   window.scrollTo?.({ top: 0, behavior: "smooth" });
   try { document.dispatchEvent(new CustomEvent("app:tab", { detail: { tab: tabName } })); } catch { /* ignore */ }
 }
-function openRoleLogin() { show("role-login-modal"); }
+function openRoleLogin() { show("role-login-modal"); runClockCheck({ force: true }); }
 
 async function logout() {
   await window.dockApi?.lock("", { force: true });   // never leave the private dock open after logout
@@ -435,8 +518,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") document.querySelectorAll(".fixed.inset-0:not(.hidden)").forEach((m) => m.classList.add("hidden"));
   });
 
-  on("open-login-btn", () => show("login-modal"));
-  on("open-register-btn", () => show("register-modal"));
+  on("open-login-btn", () => { show("login-modal"); runClockCheck({ force: true }); });
+  on("open-register-btn", () => { show("register-modal"); runClockCheck({ force: true }); });
+  runClockCheck();                                          // check as soon as the page loads
+  window.addEventListener("focus", () => runClockCheck());  // re-check when coming back to the tab (at most every 5 min)
 
   if (!sb) {
     console.error("Supabase is not configured: check config.js and the Supabase script tag in index.html.");
@@ -466,7 +551,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!pendingRegisterEmail) return alert("Please request a verification code first");
     const token = $("email-verification-code").value.trim();
     const { data, error } = await sb.auth.verifyOtp({ email: pendingRegisterEmail, token, type: "signup" });
-    if (error) return alert("That code is wrong or has expired. Please request a new one.");
+    if (error) return alert("That code is wrong or has expired. Please request a new one." + await clockNote());
     if (pendingApplyForRole && data.user) {
       const { error: appError } = await sb.from("role_applications").insert({
         user_id: data.user.id, target_role: "moderator", verification_id: pendingRegisterId,
@@ -487,9 +572,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) {
       if (/fetch|network|timeout/i.test(error.message)) return alert(friendly(error));
-      return alert(/not confirmed/i.test(error.message)
+      return alert((/not confirmed/i.test(error.message)
         ? "Please verify your email first: register again to get a new code."
-        : "Wrong email or password");
+        : "Wrong email or password") + await clockNote());
     }
     hide("login-modal");
     window.fx?.pageFlip();   // page-turn animation and sound
@@ -502,7 +587,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // account never logs the person who is already signed in out.
     const probe = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "ylz-role-probe" } });
     const attempt = await probe.auth.signInWithPassword({ email, password });
-    if (attempt.error) return alert(/fetch|network|timeout/i.test(attempt.error.message) ? friendly(attempt.error) : "Invalid credentials");
+    if (attempt.error) return alert((/fetch|network|timeout/i.test(attempt.error.message) ? friendly(attempt.error) : "Invalid credentials") + await clockNote());
     const found = await probe.from("profiles").select("role").eq("id", attempt.data.user.id).maybeSingle();
     await probe.auth.signOut({ scope: "local" });
     if (!STAFF.includes(found.data?.role)) return alert("That account does not have moderator, admin or developer access. You are still signed in as before.");
