@@ -1,15 +1,16 @@
 // ============================================================
 // Youth Ladder Zambia: games-ui.js
 // Real-time African Board Games section inside the Community tab.
-// Supports all 11 African board games, strict max 5 active instances,
-// live watching (spectating), and anonymous real-time spectator hype.
+// Chess, Checkers and 11 African board games. Strict max of 5 tables PER GAME,
+// live watching (spectating), anonymous real-time spectator hype,
+// and two closable Google AdSense placements.
 // Uses Supabase `game_rooms` when installed, or automatically runs via
 // the built-in Express real-time SSE games server (/api/games/*).
 // ============================================================
 (() => {
   "use strict";
 
-  const MAX_INSTANCES = 5;
+  const MAX_PER_GAME = 5; // tables (waiting + active) allowed per game
   const $ = (id) => document.getElementById(id);
   const A = () => window.APP;
   const me = () => A()?.state?.profile || null;
@@ -39,8 +40,11 @@
     adsEnabled: true,
     adsLoadedForUser: "",
     adsense: { enabled: true, clientId: "", slotId: "" },
-    adMountedKey: "",
+    adMounted: { top: "", bottom: "" },
+    adClosed: { top: false, bottom: false },
     adsScriptClient: "",
+    filter: "all",
+    lastSig: "",
   };
 
   function el(tag, attrs = {}, ...kids) {
@@ -123,8 +127,10 @@
     }
   }
 
-  // ---------- Single Game-Page Ad Spot & Per-Account Opt-Out ----------
+  // ---------- Google AdSense: two closable placements + per-account opt-out ----------
   const adLocalKey = (uid) => `ylz-games-ads-${uid}`;
+  const adClosedKey = (uid) => `ylz-games-adclosed-${uid}`;
+  const AD_SLOTS = ["top", "bottom"];
 
   function effectiveAdsense() {
     const cfgClient = String(window.YL_CONFIG?.ADSENSE_CLIENT_ID || "").trim();
@@ -138,7 +144,8 @@
 
   function ensureAdsenseScript(clientId) {
     if (!clientId || S.adsScriptClient === clientId) return;
-    if (document.querySelector(`script[data-adsense-client="${clientId}"]`)) {
+    // index.html already ships the official AdSense snippet in <head>; never load it twice.
+    if (document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
       S.adsScriptClient = clientId;
       return;
     }
@@ -146,9 +153,24 @@
     sc.async = true;
     sc.crossOrigin = "anonymous";
     sc.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(clientId)}`;
-    sc.dataset.adsenseClient = clientId;
     document.head.append(sc);
     S.adsScriptClient = clientId;
+  }
+
+  function loadClosedAds(uid) {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(adClosedKey(uid)) || "{}");
+      S.adClosed = { top: !!raw.top, bottom: !!raw.bottom };
+    } catch { S.adClosed = { top: false, bottom: false }; }
+  }
+
+  // The small corner "×": hides that one ad for the rest of this browser session.
+  function closeAd(slot) {
+    S.adClosed[slot] = true;
+    S.adMounted[slot] = "";
+    const u = me();
+    if (u) { try { sessionStorage.setItem(adClosedKey(u.id), JSON.stringify(S.adClosed)); } catch { /* ignore */ } }
+    renderAdSpot();
   }
 
   async function loadAdsState(force = false) {
@@ -160,6 +182,7 @@
       renderAdSpot();
       return;
     }
+    loadClosedAds(u.id);
     const localSaved = localStorage.getItem(adLocalKey(u.id));
     if (localSaved === "off") S.adsEnabled = false;
     else if (localSaved === "on") S.adsEnabled = true;
@@ -195,6 +218,11 @@
     const next = !!enabled;
     S.adsEnabled = next;
     localStorage.setItem(adLocalKey(u.id), next ? "on" : "off");
+    if (next) {
+      S.adClosed = { top: false, bottom: false };
+      try { sessionStorage.removeItem(adClosedKey(u.id)); } catch { /* ignore */ }
+    }
+    S.adMounted = { top: "", bottom: "" };
     renderAccountAdCard();
     renderAdSpot();
     try {
@@ -215,10 +243,10 @@
     box.replaceChildren(
       el("h3", { class: "dock-card-title mb-1" }, "📢 Games Page Ad Preferences"),
       el("p", { class: "text-xs text-gray-500 mb-3" },
-        "Control whether the single Google AdSense banner appears for your account inside the African Board Games lounge."),
+        "Control whether Google ads appear for your account inside the Board Games lounge. You can also close any single ad with its small × button."),
       el("div", { class: "sc-toggle-row", style: "border-bottom:0;padding-bottom:0" },
         el("span", { class: "text-sm font-semibold text-gray-700" },
-          S.adsEnabled ? "Ad spot is ON for your account" : "Ads are turned OFF for your account"),
+          S.adsEnabled ? "Ads are ON for your account" : "Ads are turned OFF for your account"),
         el("div", { class: "sc-seg" },
           el("button", {
             type: "button",
@@ -237,43 +265,42 @@
     );
   }
 
-  function renderAdSpot() {
-    const host = $("ag-ad-root");
+  function isDeveloper(u) {
+    return !!u && (u.role === "developer" || u.is_head_developer === true);
+  }
+
+  function renderAdSlot(slot) {
+    const host = $(`ag-ad-${slot}`);
     if (!host) return;
     const u = me();
-    if (!u || S.view !== "games") {
-      S.adMountedKey = "";
-      host.replaceChildren();
-      return;
-    }
+    const clear = () => { S.adMounted[slot] = ""; host.replaceChildren(); };
+
+    // The top banner belongs to the lobby only; hide (don't destroy) it while a table is open
+    // so the ad is never re-requested.
+    host.hidden = slot === "top" && !!S.openRoom;
 
     const cfg = effectiveAdsense();
-    if (!cfg.enabled) {
-      S.adMountedKey = "";
-      host.replaceChildren();
-      return;
-    }
+    if (!u || S.view !== "games" || !cfg.enabled || S.adClosed[slot]) { clear(); return; }
 
     if (!S.adsEnabled) {
-      if (S.adMountedKey === "off") return;
-      S.adMountedKey = "off";
+      if (slot === "top") { clear(); return; }
+      if (S.adMounted[slot] === "off") return;
+      S.adMounted[slot] = "off";
       host.replaceChildren(
         el("div", { class: "ag-ad-offbar" },
           el("span", {}, "Ads are turned off for your account."),
-          el("button", {
-            type: "button",
-            class: "ag-ad-optout",
-            onclick: () => setAdsEnabled(true),
-          }, "Turn ads back on")
+          el("button", { type: "button", class: "ag-ad-optout", onclick: () => setAdsEnabled(true) }, "Turn ads back on")
         )
       );
       return;
     }
 
     const liveReady = Boolean(cfg.clientId && cfg.slotId);
-    const nextKey = liveReady ? `live:${cfg.clientId}:${cfg.slotId}` : `ready:${u.role || "user"}`;
-    if (S.adMountedKey === nextKey && host.children.length) return;
-    S.adMountedKey = nextKey;
+    if (!liveReady && !isDeveloper(u)) { clear(); return; } // members never see an empty ad box
+
+    const key = liveReady ? `live:${cfg.clientId}:${cfg.slotId}` : "dev-hint";
+    if (S.adMounted[slot] === key && host.children.length) return;
+    S.adMounted[slot] = key;
 
     let frameBody;
     if (liveReady) {
@@ -290,27 +317,28 @@
         try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* ignore */ }
       }, 40);
     } else {
-      const hint = u.role === "developer"
-        ? "Single Google AdSense spot ready — add your Publisher ID (ca-pub-...) & Slot ID in Developer Control Panel or config.js."
-        : "Single sponsored ad spot reserved (Google AdSense not configured yet).";
       frameBody = el("div", { class: "ag-ad-frame" },
-        el("p", { class: "text-xs text-gray-500 max-w-md" }, hint)
-      );
+        el("p", { class: "text-xs text-gray-500 max-w-md" },
+          "Developer note: the AdSense script is installed. Add your ad unit's Slot ID (AdSense → Ads → By ad unit) as ADSENSE_GAME_SLOT_ID in config.js, or in the Developer Control Panel, and ads will appear here. Members don't see this box."));
     }
 
     host.replaceChildren(
-      el("aside", { class: "ag-ad-card", "aria-label": "Sponsored advertisement" },
-        el("div", { class: "ag-ad-head" },
-          el("span", { class: "ag-ad-label" }, "Sponsored · Single Games Ad Spot"),
-          el("button", {
-            type: "button",
-            class: "ag-ad-optout",
-            onclick: () => setAdsEnabled(false),
-          }, "Turn off ads for my account")
-        ),
+      el("aside", { class: `ag-ad-card ag-ad-${slot}`, "aria-label": "Advertisement" },
+        el("button", {
+          type: "button",
+          class: "ag-ad-close",
+          "aria-label": "Close ad",
+          title: "Close ad",
+          onclick: () => closeAd(slot),
+        }, el("span", { "aria-hidden": "true" }, "×")),
+        el("div", { class: "ag-ad-label" }, "Advertisement"),
         frameBody
       )
     );
+  }
+
+  function renderAdSpot() {
+    AD_SLOTS.forEach(renderAdSlot);
   }
 
   // ---------- SSE Real-Time Stream (Built-In Express Server Backend) ----------
@@ -424,7 +452,7 @@
         .select("*")
         .in("status", ["waiting", "active", "finished"])
         .order("updated_at", { ascending: false })
-        .limit(18);
+        .limit(120);
 
       if (!r.error) {
         S.backend = "supabase";
@@ -573,11 +601,20 @@
     }
   }
 
+  // ---------- Per-game table counts ----------
+  const isLive = (r) => r.status === "waiting" || r.status === "active";
+  const liveCount = (key) => S.rooms.filter((r) => r.game_key === key && isLive(r)).length;
+
   // ---------- Actions ----------
   async function createRoom(gameKey) {
     const sb = A()?.sb;
     const engine = G()?.ENGINES?.[gameKey];
     if (!sb || !me() || !engine || S.busy) return;
+    if (liveCount(gameKey) >= MAX_PER_GAME) {
+      S.notice = `${G()?.BY_KEY[gameKey]?.name || "This game"} already has ${MAX_PER_GAME} tables open. Join or watch one instead!`;
+      renderGames();
+      return;
+    }
     S.busy = true;
     S.notice = "";
     renderGames();
@@ -599,7 +636,7 @@
 
       if (!data?.ok) {
         S.notice = data?.reason === "max_instances"
-          ? `Maximum ${MAX_INSTANCES} games are already active. Watch or join an open table!`
+          ? `${G()?.BY_KEY[gameKey]?.name || "This game"} already has ${MAX_PER_GAME} tables open. Join or watch one instead!`
           : "Could not open table right now.";
       } else if (data.room) {
         S.openRoomId = data.room.id;
@@ -857,12 +894,14 @@
       );
     }
 
-    return el("div", { class: "ag-arena" },
+    return el("div", { class: "ag-arena", style: `--ag-a:${meta.a || "#92400e"};--ag-b:${meta.b || "#451a03"}` },
       el("div", { class: "ag-arena-top" },
-        el("div", {},
+        el("div", { class: "ag-arena-id" },
+          el("span", { class: "ag-arena-icon", "aria-hidden": "true" }, meta.icon || "🎲"),
+          el("div", {},
           el("div", { class: "ag-arena-title" }, `${meta.name} · Table #${room.id}`),
           el("div", { class: "ag-arena-sub" },
-            `${meta.origin} · Move ${room.move_count} · ${S.spectatorsOnline || 1} in room`)
+            `${meta.origin} · Move ${room.move_count} · ${S.spectatorsOnline || 1} in room`))
         ),
         el("div", { class: "ag-table-actions" }, ...topActions)
       ),
@@ -897,60 +936,95 @@
 
   function renderLobby() {
     const catalog = G()?.CATALOG || [];
-    const atLimit = S.activeCount >= MAX_INSTANCES;
     const uid = me()?.id;
+    const live = S.rooms.filter(isLive);
+    const sorted = [...S.rooms].sort((x, y) => {
+      const rank = (r) => (r.status === "active" ? 0 : r.status === "waiting" ? 1 : 2);
+      return rank(x) - rank(y);
+    });
 
-    const tablesSection = el("div", {},
-      el("div", { class: "ag-section-label" }, `Live Tables (${S.activeCount} / ${MAX_INSTANCES} max)`),
-      S.rooms.length
-        ? el("div", { class: "ag-tables-list" }, ...S.rooms.map((room) => {
+    const chips = el("div", { class: "ag-chips", role: "tablist", "aria-label": "Game categories" },
+      ...(G()?.CATEGORIES || [["all", "All games"]]).map(([key, label]) =>
+        el("button", {
+          type: "button",
+          role: "tab",
+          "aria-selected": String(S.filter === key),
+          class: `ag-chip${S.filter === key ? " is-on" : ""}`,
+          onclick: () => { S.filter = key; renderGames(); },
+        }, label)));
+
+    const tablesSection = el("section", {},
+      el("div", { class: "ag-section-label" }, `Live tables · ${live.length} open`),
+      sorted.length
+        ? el("div", { class: "ag-tables-list" }, ...sorted.map((room) => {
           const meta = G()?.BY_KEY?.[room.game_key];
           const seated = uid && (room.player1_id === uid || room.player2_id === uid);
           const isWait = room.status === "waiting";
           const isActive = room.status === "active";
-          const statusText = isWait ? "Waiting for Player 2" : isActive ? `Live · Player ${room.turn}'s turn` : (room.winner === 0 ? "Finished · Draw" : `Finished · Player ${room.winner} won`);
+          const pill = isWait ? ["Waiting", "wait"] : isActive ? ["Live", "live"] : ["Finished", "done"];
+          const statusText = isWait ? "Needs a second player"
+            : isActive ? `Player ${room.turn}'s turn · move ${room.move_count}`
+            : (room.winner === 0 ? "Ended in a draw" : `Player ${room.winner} won`);
 
           const btns = [];
           if (isWait && !seated) {
-            btns.push(el("button", { type: "button", class: "ag-btn", disabled: S.busy, onclick: () => joinRoom(room.id) }, "Join Game"));
+            btns.push(el("button", { type: "button", class: "ag-btn", disabled: S.busy, onclick: () => joinRoom(room.id) }, "Join game"));
           }
           btns.push(el("button", { type: "button", class: "ag-btn secondary", onclick: () => watchRoom(room) },
-            seated ? "Open Table" : (isWait || isActive ? "Watch & Hype Live" : "View Result")));
+            seated ? "Open table" : (isWait || isActive ? "Watch & cheer" : "View result")));
 
-          return el("div", { class: "ag-table-card" },
+          return el("div", { class: `ag-table-card is-${pill[1]}`, style: `--ag-a:${meta?.a || "#92400e"};--ag-b:${meta?.b || "#451a03"}` },
+            el("div", { class: "ag-table-icon", "aria-hidden": "true" }, meta?.icon || "🎲"),
             el("div", { class: "ag-table-meta" },
-              el("div", { class: "ag-table-title" }, `${meta?.name || room.game_key} · Table #${room.id}`),
+              el("div", { class: "ag-table-title" },
+                `${meta?.name || room.game_key} · #${room.id}`,
+                el("span", { class: `ag-pill ${pill[1]}` }, pill[0])),
               el("div", { class: "ag-table-sub" }, `${statusText} · 🙌 ${room.hype_count || 0} · 🌱 ${room.encourage_count || 0}`),
               el("div", { class: "ag-table-seats" },
                 playerLabel(room, 1),
-                el("span", { "aria-hidden": "true" }, "vs"),
-                playerLabel(room, 2)
-              )
+                el("span", { class: "ag-vs", "aria-hidden": "true" }, "vs"),
+                playerLabel(room, 2))
             ),
             el("div", { class: "ag-table-actions" }, ...btns)
           );
         }))
-        : el("p", { class: "text-sm text-gray-500 bg-white rounded-xl p-4 border" },
-          "No tables are open right now. Pick any of the 11 African board games below to start a match!")
+        : el("p", { class: "ag-empty" },
+          "No tables yet — be the first! Pick a game below and a friend can join your table.")
     );
 
-    const catalogSection = el("div", {},
-      el("div", { class: "ag-section-label" }, `Choose from 11 African Board Games${atLimit ? " (5/5 tables currently full)" : ""}`),
-      el("div", { class: "ag-catalog-grid" }, ...catalog.map((game) =>
-        el("div", { class: "ag-game-card" },
-          el("div", {},
+    const visible = catalog.filter((g) => S.filter === "all" || g.cat === S.filter);
+    const catalogSection = el("section", {},
+      el("div", { class: "ag-section-label" }, `Start a game · up to ${MAX_PER_GAME} tables each`),
+      chips,
+      el("div", { class: "ag-catalog-grid" }, ...visible.map((game) => {
+        const n = liveCount(game.key);
+        const full = n >= MAX_PER_GAME;
+        const openRoom = S.rooms.find((r) => r.game_key === game.key && r.status === "waiting" && uid && r.player1_id !== uid);
+        const catLabel = (G()?.CATEGORIES || []).find((c) => c[0] === game.cat)?.[1] || "";
+        return el("article", { class: `ag-game-card${full ? " is-full" : ""}`, style: `--ag-a:${game.a};--ag-b:${game.b}` },
+          el("div", { class: "ag-game-banner" },
+            el("span", { class: "ag-game-icon", "aria-hidden": "true" }, game.icon),
+            el("span", { class: "ag-game-cat" }, catLabel.replace(/^\S+\s/, ""))
+          ),
+          el("div", { class: "ag-game-body" },
             el("div", { class: "ag-game-name" }, game.name),
             el("div", { class: "ag-game-origin" }, game.origin),
-            el("p", { class: "ag-game-desc" }, game.summary)
+            el("p", { class: "ag-game-desc" }, game.summary),
+            el("div", { class: "ag-pips", role: "img", "aria-label": `${n} of ${MAX_PER_GAME} tables open` },
+              ...Array.from({ length: MAX_PER_GAME }, (_, i) => el("span", { class: `ag-pip${i < n ? " on" : ""}` })),
+              el("span", { class: "ag-pip-text" }, full ? "Full" : `${n}/${MAX_PER_GAME} tables`))
           ),
-          el("button", {
-            type: "button",
-            class: "ag-btn",
-            disabled: atLimit || S.busy,
-            onclick: () => createRoom(game.key),
-          }, atLimit ? "5 / 5 Tables Full" : "Start Table")
-        )
-      ))
+          el("div", { class: "ag-game-actions" },
+            openRoom ? el("button", { type: "button", class: "ag-btn", disabled: S.busy, onclick: () => joinRoom(openRoom.id) }, "Join waiting table") : null,
+            el("button", {
+              type: "button",
+              class: `ag-btn${openRoom ? " secondary" : ""}`,
+              disabled: full || S.busy,
+              onclick: () => createRoom(game.key),
+            }, full ? `${MAX_PER_GAME}/${MAX_PER_GAME} tables full` : openRoom ? "New table" : "Start table")
+          )
+        );
+      }))
     );
 
     return [tablesSection, catalogSection];
@@ -959,39 +1033,56 @@
   function ensureGamesLayout() {
     const root = $("community-games-section");
     if (!root) return null;
+    let top = $("ag-ad-top");
     let main = $("ag-main-root");
-    let ad = $("ag-ad-root");
-    if (!main || !ad) {
+    let bottom = $("ag-ad-bottom");
+    if (!top || !main || !bottom) {
+      top = el("div", { id: "ag-ad-top", class: "ag-ad-host" });
       main = el("div", { id: "ag-main-root" });
-      ad = el("div", { id: "ag-ad-root" });
-      root.replaceChildren(main, ad);
+      bottom = el("div", { id: "ag-ad-bottom", class: "ag-ad-host" });
+      root.replaceChildren(top, main, bottom);
+      S.adMounted = { top: "", bottom: "" };
+      S.lastSig = "";
     }
-    return { main, ad };
+    return { main };
   }
 
   function renderGames() {
     const layout = ensureGamesLayout();
     if (!layout) return;
     const { main } = layout;
+
+    // Skip rebuilding the DOM when nothing visible changed (polling every few seconds).
+    const sig = JSON.stringify([me()?.id || null, S.rooms, S.openRoom, S.localUI, S.busy, S.notice, S.filter, S.spectatorsOnline]);
+    if (sig === S.lastSig && main.children.length) { renderAdSpot(); return; }
+    S.lastSig = sig;
+
     if (!me()) {
       main.replaceChildren(
-        el("div", { class: "ag-header-card" },
-          el("h3", { class: "ag-title" }, "African Board Games Lounge"),
-          el("p", { class: "text-sm text-gray-600 mt-2" }, "Please log in to play or watch live matches among the 11 African board games."))
+        el("div", { class: "ag-hero" },
+          el("div", { class: "ag-hero-text" },
+            el("h3", { class: "ag-title" }, "Board Games Lounge"),
+            el("p", { class: "ag-hero-sub" }, "Please log in to play chess, checkers and African board games, or to watch live matches."))
+        )
       );
       renderAdSpot();
       return;
     }
 
-    const header = el("div", { class: "ag-header-card" },
-      el("div", { class: "ag-header-top" },
-        el("h3", { class: "ag-title" }, "11 African Board Games"),
-        el("span", { class: `ag-capacity${S.activeCount >= MAX_INSTANCES ? " is-full" : ""}` },
-          `Active Instances: ${S.activeCount} / ${MAX_INSTANCES} max`)
+    const live = S.rooms.filter(isLive);
+    const waiting = live.filter((r) => r.status === "waiting").length;
+    const header = el("div", { class: "ag-hero" },
+      el("div", { class: "ag-hero-text" },
+        el("h3", { class: "ag-title" }, "Board Games Lounge"),
+        el("p", { class: "ag-hero-sub" },
+          "Chess, checkers and 11 classic African games — play live, or watch any table and send anonymous cheers.")
       ),
-      el("p", { class: "text-sm text-gray-600 mt-1" },
-        "Play real-time matches across 11 classic African games, or watch any live table and send anonymous hype!"),
-      S.notice ? el("p", { class: "text-sm text-red-700 font-semibold mt-2", role: "alert" }, S.notice) : null
+      el("div", { class: "ag-hero-stats" },
+        el("span", { class: "ag-stat" }, `🟢 ${live.length - waiting} live`),
+        el("span", { class: "ag-stat" }, `⏳ ${waiting} waiting`),
+        el("span", { class: "ag-stat" }, `🎟️ Max ${MAX_PER_GAME} tables per game`)
+      ),
+      S.notice ? el("p", { class: "ag-notice", role: "alert" }, S.notice) : null
     );
 
     const body = S.openRoom ? [renderArena(S.openRoom)] : renderLobby();
@@ -1016,7 +1107,7 @@
           S.openRoom = null;
           S.streamTicket = "";
           S.adsLoadedForUser = "";
-          S.adMountedKey = "";
+          S.adMounted = { top: "", bottom: "" };
           closeSse();
           leaveRoomChannel();
           if (S.lobbyChannel) { A().sb.removeChannel(S.lobbyChannel); S.lobbyChannel = null; }
@@ -1041,7 +1132,7 @@
       if (S.view === "games") loadRooms();
     },
     refreshAds: () => {
-      S.adMountedKey = "";
+      S.adMounted = { top: "", bottom: "" };
       loadAdsState(true);
     },
   };
