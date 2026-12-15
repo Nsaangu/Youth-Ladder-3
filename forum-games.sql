@@ -1,13 +1,16 @@
-/* Youth Ladder Zambia: 11 African Board Games (Real-Time)
-   Run ONCE in Supabase -> SQL Editor, AFTER supabase-setup.sql.
-   Enforces 11 African board games, max 5 concurrent active/waiting rooms,
+/* Youth Ladder Zambia: Chess, Checkers + 11 African Board Games (Real-Time)
+   Run in Supabase -> SQL Editor, AFTER supabase-setup.sql.
+   SAFE TO RE-RUN: if you installed an earlier version, run this file again to
+   add Chess & Checkers and switch to "max 5 tables PER GAME".
+   Enforces max 5 concurrent waiting/active tables per game,
    server-authoritative turn validation, and anonymous spectator hype. */
 
 create table if not exists public.game_rooms (
   id bigint generated always as identity primary key,
   game_key text not null check (game_key in (
     'oware', 'ayoayo', 'bao', 'morabaraba', 'shisima',
-    'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote'
+    'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote',
+    'chess', 'checkers'
   )),
   player1_id uuid not null references auth.users(id) on delete cascade,
   player2_id uuid null references auth.users(id) on delete cascade,
@@ -24,6 +27,14 @@ create table if not exists public.game_rooms (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Existing installs: widen the allowed game list to include chess & checkers
+alter table public.game_rooms drop constraint if exists game_rooms_game_key_check;
+alter table public.game_rooms add constraint game_rooms_game_key_check check (game_key in (
+  'oware', 'ayoayo', 'bao', 'morabaraba', 'shisima',
+  'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote',
+  'chess', 'checkers'
+));
 
 create index if not exists game_rooms_status_updated_idx
   on public.game_rooms (status, updated_at desc);
@@ -71,7 +82,7 @@ begin
       or (status = 'active' and updated_at < now() - interval '45 minutes');
 end $$;
 
--- Create a new game table (strict max 5 concurrent waiting/active instances)
+-- Create a new game table (strict max 5 concurrent waiting/active instances PER GAME)
 create or replace function public.create_game_room(p_game_key text, p_board_state jsonb)
 returns jsonb
 language plpgsql
@@ -90,7 +101,8 @@ begin
 
   if p_game_key not in (
     'oware', 'ayoayo', 'bao', 'morabaraba', 'shisima',
-    'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote'
+    'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote',
+    'chess', 'checkers'
   ) then
     raise exception 'unsupported game';
   end if;
@@ -105,12 +117,14 @@ begin
 
   select count(*) into v_active
   from public.game_rooms
-  where status in ('waiting', 'active');
+  where status in ('waiting', 'active')
+    and game_key = p_game_key;
 
   if v_active >= 5 then
     return jsonb_build_object(
       'ok', false,
       'reason', 'max_instances',
+      'game_key', p_game_key,
       'active_count', v_active
     );
   end if;
