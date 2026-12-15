@@ -27,6 +27,12 @@ app.use((req, res, next) => {
   next();
 });
 
+// ---------- Server clock (lets the browser detect a wrong computer clock BEFORE login) ----------
+app.get('/api/time', (req, res) => {
+  res.set('Cache-Control', 'no-store, max-age=0');
+  res.json({ now: Date.now() });
+});
+
 // ---------- Public Supabase config reader (URL + publishable key only, no secrets) ----------
 function readPublicSupabaseConfig() {
   let url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -158,7 +164,9 @@ const adsenseCfg = {
 const ALLOWED_GAMES = new Set([
   'oware', 'ayoayo', 'bao', 'morabaraba', 'shisima',
   'tsoro', 'achi', 'seega', 'dara', 'fanorona', 'yote',
+  'chess', 'checkers',
 ]);
+// Max simultaneous (waiting + active) tables PER GAME
 const MAX_GAME_INSTANCES = 5;
 const STATE_FILE = '/tmp/ylz-african-games-state.json';
 
@@ -339,9 +347,11 @@ app.post('/api/games/create', async (req, res) => {
   if (!boardState || typeof boardState !== 'object') return res.status(400).json({ error: 'Missing board state.' });
 
   cleanupStaleRooms();
-  const activeCount = gameStore.rooms.filter((r) => r.status === 'waiting' || r.status === 'active').length;
-  if (activeCount >= MAX_GAME_INSTANCES) {
-    return res.json({ ok: false, reason: 'max_instances', active_count: activeCount });
+  const liveRooms = gameStore.rooms.filter((r) => r.status === 'waiting' || r.status === 'active');
+  const activeCount = liveRooms.length;
+  const gameCount = liveRooms.filter((r) => r.game_key === gameKey).length;
+  if (gameCount >= MAX_GAME_INSTANCES) {
+    return res.json({ ok: false, reason: 'max_instances', game_key: gameKey, game_count: gameCount, active_count: activeCount });
   }
 
   const emoji = await fetchUserEmojiCombo(auth.uid, auth.token);
