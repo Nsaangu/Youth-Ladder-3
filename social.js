@@ -888,7 +888,7 @@
       ["forum-beta.sql", "Forum Engagement Beta switches, reactions & polls"],
       ["forum-hype.sql", "Anonymous Hype Up & Encourage for posts & comments"],
       ["post-delete.sql", "Author self-service post take-down policies & RPC"],
-      ["forum-games.sql", "11 African Board Games tables, 5-room limit & spectator hype"],
+      ["forum-games.sql", "Chess, Checkers & 11 African games: tables, 5-per-game limit & spectator hype (re-run to upgrade)"],
       ["forum-ads.sql", "Per-account ad preference & AdSense site settings"],
       ["delete-user.sql", "Account self-deletion & admin deletion audit log"],
     ];
