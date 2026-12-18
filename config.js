@@ -11,6 +11,6 @@
 window.YL_CONFIG = {
   SUPABASE_URL: "https://styjillgiyrvxwogsqqs.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_8MulKytagYjt5y2lmjGBww_4TTj1MW3",
-  ADSENSE_CLIENT_ID: "",
+  ADSENSE_CLIENT_ID: "ca-pub-5337706938966792",
   ADSENSE_GAME_SLOT_ID: "",
 };
