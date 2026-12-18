@@ -120,13 +120,31 @@
   const DAY_EMOJIS = ["😊", "😄", "🤩", "😌", "🥳", "💪", "🙏", "🥰", "😎", "🤔", "😴", "😅", "😔", "😢", "😤", "😰", "🔥", "🌱", "💡", "📚", "💰", "🏃", "🎵", "❤️"];
   const POSITIVE_EMOJIS = new Set(["😊", "😄", "🤩", "😌", "🥳", "💪", "🙏", "🥰", "😎", "🔥", "🌱", "💡", "📚", "💰", "🏃", "🎵", "❤️"]);
   const NEGATIVE_EMOJIS = new Set(["😔", "😢", "😤", "😰"]);
-  const SKETCH_COLORS = [["#2b2b2b", "Ink"], ["#2563eb", "Blue"], ["#db2777", "Pink"], ["#0d9488", "Teal"], ["#ca8a04", "Gold"]];
   const isIPad = () => /iPad/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isPhoneJournalUI = () => !isIPad() && window.innerWidth < 768;
 
   // ---------- data model ----------
+  const STROKE_KINDS = new Set(["pen", "ball", "pencil", "hl", "erase"]);
+  const LEGACY_Y = 0.2467;   // old pad was ~600x185: squeeze its height into the top of the new 4:5 page so nothing is stretched
+  function cleanStrokes(list, legacyOk) {
+    if (!Array.isArray(list)) return [];
+    const r4 = (n) => Math.round(n * 10000) / 10000;
+    return list.slice(0, 600).map((st) => {
+      if (!st || !Array.isArray(st.pts)) return null;
+      const legacy = !!legacyOk && typeof st.k !== "string";
+      const kind = legacy ? (st.c === "__erase__" ? "erase" : "ball") : (STROKE_KINDS.has(st.k) ? st.k : (st.c === "__erase__" ? "erase" : "ball"));
+      const ySc = legacy ? LEGACY_Y : 1;
+      const pts = st.pts.slice(0, 2500).map((p) => (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
+        ? [r4(Math.max(0, Math.min(1, Number(p[0])))), r4(Math.max(0, Math.min(1, Number(p[1]) * ySc))), Math.max(0.05, Math.min(1, Number(p[2] ?? 0.5)))]
+        : null)).filter(Boolean);
+      if (!pts.length) return null;
+      const out = { c: typeof st.c === "string" ? st.c.slice(0, 16) : "#2b2b2b", w: Math.max(1, Math.min(48, Number(st.w) || 2.5)), k: kind, pts };
+      if (st.sh) out.sh = 1;
+      return out;
+    }).filter(Boolean);
+  }
   const emptyDock = () => ({
-    schema: SCHEMA, journal: "", journalEntries: {}, journalMoods: {}, journalSketches: {}, goodHabits: [], badHabits: [], goals: [], resolutions: [],
+    schema: SCHEMA, journal: "", journalEntries: {}, journalMoods: {}, journalSketches: {}, journalExtras: {}, goodHabits: [], badHabits: [], goals: [], resolutions: [],
     incomeMinor: 0, savingsMinor: 0, goalMinor: 0, goalCelebrated: 0, log: [], updatedAt: 0, ext: {},
   });
   const toMinor = (n) => (Number.isSafeInteger(n) && n >= 0 && n <= 1e14 ? n : 0);
@@ -171,15 +189,24 @@
     if (raw.journalSketches && typeof raw.journalSketches === "object" && !Array.isArray(raw.journalSketches)) {
       const sKeys = Object.keys(raw.journalSketches).filter(isDateKey).sort().slice(-LIMIT.days);
       for (const k of sKeys) {
-        const strokes = Array.isArray(raw.journalSketches[k]) ? raw.journalSketches[k].slice(0, 300).map((st) => {
-          if (!st || !Array.isArray(st.pts)) return null;
-          const pts = st.pts.slice(0, 1200).map((p) => (Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
-            ? [Math.max(0, Math.min(1, Number(p[0]))), Math.max(0, Math.min(1, Number(p[1]))), Math.max(0.1, Math.min(1, Number(p[2] ?? 0.5)))]
-            : null)).filter(Boolean);
-          if (!pts.length) return null;
-          return { c: typeof st.c === "string" ? st.c.slice(0, 16) : "#2b2b2b", w: Math.max(1, Math.min(14, Number(st.w) || 2.5)), pts };
-        }).filter(Boolean) : [];
+        const strokes = cleanStrokes(raw.journalSketches[k], true);
         if (strokes.length) d.journalSketches[k] = strokes;
+      }
+    }
+    // extra entries written on the same date (each has its own text and sketch)
+    if (raw.journalExtras && typeof raw.journalExtras === "object" && !Array.isArray(raw.journalExtras)) {
+      const eKeys = Object.keys(raw.journalExtras).filter(isDateKey).sort().slice(-LIMIT.days);
+      for (const k of eKeys) {
+        const list = Array.isArray(raw.journalExtras[k]) ? raw.journalExtras[k].slice(0, 8).map((x) => {
+          if (!x || typeof x !== "object") return null;
+          const text = typeof x.text === "string" ? x.text.slice(0, LIMIT.journal) : "";
+          const strokes = cleanStrokes(x.strokes, false);
+          if (!text.trim() && !strokes.length) return null;      // empty drafts are dropped
+          const id = /^[\w-]{4,40}$/.test(String(x.id || "")) ? String(x.id) : uid().replace(/[^\w-]/g, "").slice(0, 36);
+          const ms = typeof x.t === "string" ? Date.parse(x.t) : NaN;
+          return { id, t: Number.isNaN(ms) ? "" : new Date(ms).toISOString(), text, strokes };
+        }).filter(Boolean) : [];
+        if (list.length) d.journalExtras[k] = list;
       }
     }
     for (const name of Object.keys(LISTS)) {
@@ -230,7 +257,6 @@
   let journalCalMonth = null;
   let emojiRecapMonth = todayKey().slice(0, 7);
   let readerIdx = 0;
-  let sketchColor = "#2b2b2b", sketchErase = false, sketchDrawMode = false;
   let dockFbRoot = null, dockFbToggle = null, dockFbList = null;
   const exists = () => !!localStorage.getItem(STORE);
 
@@ -348,10 +374,12 @@
     $("journal-entry-status")?.replaceChildren();
     $("journal-mood-picker")?.replaceChildren();
     $("journal-reader")?.replaceChildren();
+    $("journal-entry-tabs")?.replaceChildren();
+    window.dockCards?.close?.();
+    journalSlot = 0; slotDate = "";
     $("journal-emoji-recap")?.replaceChildren();
     $("journal-history")?.replaceChildren();
-    const cv = $("journal-sketch-canvas");
-    if (cv) cv.getContext("2d")?.clearRect(0, 0, cv.width, cv.height);
+    window.dockPencil?.unmount();
     for (const cfg of Object.values(LISTS)) $(cfg.box)?.replaceChildren();
     $("dock-beta-share")?.classList.add("hidden");
     $("dock-beta-share")?.replaceChildren();
@@ -552,9 +580,11 @@
       ...Object.keys(data.journalEntries || {}),
       ...Object.keys(data.journalMoods || {}),
       ...Object.keys(data.journalSketches || {}),
+      ...Object.keys(data.journalExtras || {}),
     ]);
     return {
       today, weekly, streaks, calendarItems,
+      eventsByDay: window.dockCalendar?.eventsByDay?.() || {},
       journalDates: [...jDates].sort(),
       journalEntries: data.journalEntries || {},
       journalMoods: data.journalMoods || {},
@@ -641,6 +671,7 @@
         toggleDay: toggleDayById,
         openJournal: openJournalOn,
         openSection: switchDockSection,
+        refresh: renderVisuals,
         fmt,
       });
       renderDockBetaShare();
@@ -651,6 +682,8 @@
   function saveJournalBuffer(text) {
     if (!data) return;
     const val = String(text || "").slice(0, LIMIT.journal);
+    const x = curExtra();
+    if (x) { x.text = val; return; }                       // writing in "Entry 2, 3…" of the day
     if (val.trim()) data.journalEntries[journalDate] = val;
     else delete data.journalEntries[journalDate];
     if (journalDate === todayKey()) data.journal = val;
@@ -659,9 +692,10 @@
     const st = $("journal-entry-status");
     if (!st) return;
     const len = (val || "").trim().length;
-    const strokes = data?.journalSketches?.[journalDate]?.length || 0;
+    const strokes = entryStrokes().length;
     const moods = data?.journalMoods?.[journalDate]?.length || 0;
     const parts = [];
+    if (entrySlotCount(journalDate) > 1) parts.push(`entry ${journalSlot + 1} of ${entrySlotCount(journalDate)}`);
     if (len) parts.push(`${len} chars`);
     if (strokes) parts.push(`${strokes} ink stroke${strokes === 1 ? "" : "s"}`);
     if (moods) parts.push(`${moods}/3 emojis`);
@@ -669,8 +703,9 @@
   }
 
   // Paint vector strokes cleanly on any canvas
-  function paintStrokesOnCanvas(canvas, strokes) {
+  function paintStrokesOnCanvas(canvas, strokes, opts) {
     if (!canvas) return;
+    if (window.dockPencil?.paint) { window.dockPencil.paint(canvas, strokes, opts); return; }
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(220, Math.round(rect.width || canvas.clientWidth || 320));
     const cssH = Math.max(100, Math.round(rect.height || canvas.clientHeight || 160));
@@ -714,122 +749,136 @@
     }
   }
 
-  function renderSketchTools() {
-    const box = $("sketch-tools");
-    if (!box) return;
-    box.replaceChildren();
-    const drawBtn = el("button", "j-tool-btn" + (sketchDrawMode ? " is-on" : ""), sketchDrawMode ? "✏️ Draw: ON" : "✏️ Draw");
-    drawBtn.type = "button";
-    drawBtn.title = "Toggle finger/mouse drawing (Apple Pencil always writes directly)";
-    drawBtn.addEventListener("click", () => {
-      sketchDrawMode = !sketchDrawMode;
-      const cv = $("journal-sketch-canvas");
-      if (cv) cv.style.touchAction = sketchDrawMode ? "none" : "pan-y";
-      renderSketchTools();
-    });
-    box.append(drawBtn);
-
-    for (const [hex, label] of SKETCH_COLORS) {
-      const sw = el("button", "j-swatch" + (!sketchErase && sketchColor === hex ? " is-on" : ""));
-      sw.type = "button";
-      sw.style.background = hex;
-      sw.setAttribute("aria-label", label);
-      sw.addEventListener("click", () => { sketchErase = false; sketchColor = hex; renderSketchTools(); });
-      box.append(sw);
-    }
-
-    const er = el("button", "j-tool-btn" + (sketchErase ? " is-on" : ""), "🧽");
-    er.type = "button"; er.setAttribute("aria-label", "Eraser");
-    er.addEventListener("click", () => { sketchErase = !sketchErase; renderSketchTools(); });
-    const un = el("button", "j-tool-btn", "↩");
-    un.type = "button"; un.setAttribute("aria-label", "Undo stroke");
-    un.addEventListener("click", async () => {
-      if (!requireOpen()) return;
-      const arr = data.journalSketches[journalDate];
-      if (!arr || !arr.length) return;
-      arr.pop();
-      if (!arr.length) delete data.journalSketches[journalDate];
-      paintStrokesOnCanvas($("journal-sketch-canvas"), data.journalSketches[journalDate]);
-      updateJournalStatus($("private-journal")?.value || "");
-      await commit();
-      renderJournalSectionExtras();
-    });
-    const clr = el("button", "j-tool-btn", "🗑");
-    clr.type = "button"; clr.setAttribute("aria-label", "Clear drawing");
-    clr.addEventListener("click", async () => {
-      if (!requireOpen() || !data.journalSketches[journalDate]?.length) return;
-      delete data.journalSketches[journalDate];
-      paintStrokesOnCanvas($("journal-sketch-canvas"), []);
-      updateJournalStatus($("private-journal")?.value || "");
-      await commit();
-      renderJournalSectionExtras();
-    });
-    box.append(er, un, clr);
-
-    const hint = $("pencil-hint");
-    if (hint && isIPad()) {
-      hint.textContent = "(Apple Pencil ready — write directly on the pad or Scribble above)";
-    }
+  // ---------- Pencil journal (drawing engine lives in dock-pencil.js) ----------
+  function pencilChanged() {
+    if (!key || !data) return;
+    dirty = true; setStatus("Unsaved changes…");
+    updateJournalStatus($("private-journal")?.value || "");
+    clearTimeout(debounce);
+    debounce = setTimeout(async () => {
+      if (!key || !data) return;
+      await save();
+      if (!saveFailed && data) renderJournalSectionExtras();
+    }, 900);
+  }
+  const pencilApi = {
+    date: () => `${journalDate}#${journalSlot}`,
+    isOpen: () => !!(key && data),
+    getStrokes: () => entryStrokes(),
+    setStrokes: (list) => {
+      if (!key || !data) return false;
+      const x = curExtra();
+      if (x) x.strokes = list || [];
+      else {
+        if (!data.journalSketches) data.journalSketches = {};
+        if (list && list.length) data.journalSketches[journalDate] = list; else delete data.journalSketches[journalDate];
+      }
+      pencilChanged();
+      return true;
+    },
+    toast: (m) => toast(m),
+  };
+  function mountPencil() {
+    const host = $("journal-pencil");
+    if (!host) return;
+    if (window.dockPencil) window.dockPencil.mount(host, pencilApi);
+    else host.replaceChildren(el("p", "text-sm text-gray-500", "The Pencil journal files did not load. Please refresh the page."));
   }
 
-  function setupSketchPad() {
-    const cv = $("journal-sketch-canvas");
-    if (!cv || cv._ylzBound) return;
-    cv._ylzBound = true;
-    cv.style.touchAction = sketchDrawMode ? "none" : "pan-y";
-    let activeId = null, curStroke = null;
+  // ---------- several entries on one date ----------
+  const MAX_EXTRA = 8;                       // so up to 9 entries per day
+  let journalSlot = 0, slotDate = "";        // which entry of the day is open in the editor (0 = first)
+  const extrasList = (k) => data?.journalExtras?.[k] || [];
+  const curExtra = () => (journalSlot > 0 ? extrasList(journalDate)[journalSlot - 1] || null : null);
+  const entryText = () => { const x = curExtra(); return x ? x.text : (data?.journalEntries?.[journalDate] || ""); };
+  const entryStrokes = () => { const x = curExtra(); return x ? x.strokes : (data?.journalSketches?.[journalDate] || []); };
+  const entrySlotCount = (k) => 1 + extrasList(k).length;
+  const hhmm = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 
-    const ptOf = (ev) => {
-      const r = cv.getBoundingClientRect();
-      const x = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
-      const y = Math.max(0, Math.min(1, (ev.clientY - r.top) / Math.max(1, r.height)));
-      const p = ev.pointerType === "pen" && ev.pressure > 0 ? Math.max(0.1, Math.min(1, ev.pressure)) : 0.5;
-      return [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000, Math.round(p * 100) / 100];
-    };
+  function renderEntryTabs() {
+    const box = $("journal-entry-tabs");
+    if (!box || !data) return;
+    box.replaceChildren();
+    const n = entrySlotCount(journalDate);
+    const row = el("div", "j-entry-tabs");
+    row.setAttribute("role", "tablist"); row.setAttribute("aria-label", "Entries for this day");
+    for (let s = 0; s < n; s++) {
+      const x = s ? extrasList(journalDate)[s - 1] : null;
+      const b = el("button", "j-entry-tab" + (s === journalSlot ? " is-on" : ""), `Entry ${s + 1}${x?.t ? " · " + hhmm(x.t) : ""}`);
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(s === journalSlot));
+      b.addEventListener("click", async () => {
+        if (s === journalSlot) return;
+        if (key && dirty) await flush();
+        journalSlot = s; renderJournal();
+      });
+      row.append(b);
+    }
+    const add = el("button", "j-entry-tab j-entry-add", "＋ New entry");
+    add.type = "button"; add.disabled = n > MAX_EXTRA;
+    add.setAttribute("aria-label", "Start another entry for this same day");
+    add.addEventListener("click", addJournalEntry);
+    row.append(add);
+    if (entryText().trim() || entryStrokes().length || n > 1) {
+      const del = el("button", "j-entry-tab j-entry-del", "🗑");
+      del.type = "button"; del.setAttribute("aria-label", "Delete this entry");
+      del.addEventListener("click", deleteJournalEntry);
+      row.append(del);
+    }
+    box.append(row);
+  }
+  async function addJournalEntry() {
+    if (!requireOpen()) return;
+    if (!data.journalExtras) data.journalExtras = {};
+    const list = data.journalExtras[journalDate] || (data.journalExtras[journalDate] = []);
+    if (list.length >= MAX_EXTRA) { toast(`That's the most entries for one day (${MAX_EXTRA + 1}).`); return; }
+    if (!entryText().trim() && !entryStrokes().length) { toast("Write or draw something in this entry first."); return; }
+    list.push({ id: uid().replace(/[^\w-]/g, "").slice(0, 36), t: new Date().toISOString(), text: "", strokes: [] });
+    journalSlot = list.length;
+    renderJournal();
+    $("private-journal")?.focus();
+    await commit();
+  }
+  async function deleteJournalEntry() {
+    if (!requireOpen()) return;
+    if (!confirm("Delete this entry? This cannot be undone.")) return;
+    const k = journalDate, ex = extrasList(k);
+    if (journalSlot > 0) ex.splice(journalSlot - 1, 1);
+    else if (ex.length) {                                  // the first entry goes: the next one takes its place
+      const next = ex.shift();
+      if (next.text.trim()) data.journalEntries[k] = next.text; else delete data.journalEntries[k];
+      if (next.strokes.length) data.journalSketches[k] = next.strokes; else delete data.journalSketches[k];
+      if (k === todayKey()) data.journal = next.text;
+    } else {
+      delete data.journalEntries[k]; delete data.journalSketches[k];
+      if (k === todayKey()) data.journal = "";
+    }
+    if (!ex.length && data.journalExtras) delete data.journalExtras[k];
+    journalSlot = Math.max(0, journalSlot - 1);
+    renderJournal();
+    await commit();
+    renderJournalSectionExtras();
+  }
 
-    cv.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "pen") cv.style.touchAction = "none";
+  // the card viewer (dock-cards.js) reads a snapshot of every day that has something in it
+  function entriesFor(k) {
+    const out = [];
+    const t0 = data.journalEntries?.[k] || "", s0 = data.journalSketches?.[k] || [];
+    if (t0.trim() || s0.length) out.push({ id: "main", slot: 0, t: "", text: t0, strokes: s0 });
+    extrasList(k).forEach((x, i) => { if (x.text.trim() || x.strokes.length) out.push({ id: x.id, slot: i + 1, t: x.t || "", text: x.text, strokes: x.strokes }); });
+    return out;
+  }
+  function journalDeck() {
+    return getAllJournalDatesDesc().map((k) => ({ date: k, moods: [...(data.journalMoods?.[k] || [])], entries: entriesFor(k) }));
+  }
+  function openCards() {
+    if (!requireOpen()) return;
+    if (!window.dockCards) { toast("The cards viewer did not load. Please refresh the page."); return; }
+    const deck = journalDeck();
+    if (!deck.length) { toast("No journal entries yet. Write one first. ✍️"); return; }
+    window.dockCards.open({
+      deck, start: journalDate, isToday: todayKey(), paint: paintStrokesOnCanvas,
+      onEdit: async (date, slot) => { await openJournalOn(date, slot); $("private-journal")?.scrollIntoView?.({ block: "center", behavior: "smooth" }); },
     });
-    cv.addEventListener("pointerdown", (e) => {
-      if (!key || !data) return;
-      const isPen = e.pointerType === "pen";
-      if (!isPen && !sketchDrawMode && e.pointerType !== "mouse") return;
-      if (e.pointerType === "mouse" && !sketchDrawMode && e.button !== 0) return;
-      if (!isPen && !sketchDrawMode) return;
-      e.preventDefault();
-      cv.setPointerCapture?.(e.pointerId);
-      activeId = e.pointerId;
-      curStroke = { c: sketchErase ? "__erase__" : sketchColor, w: sketchErase ? 11 : (isPen ? 2.8 : 2.6), pts: [ptOf(e)] };
-      if (!key || !data) return;
-      if (!data.journalSketches) data.journalSketches = {};
-      if (!data.journalSketches[journalDate]) data.journalSketches[journalDate] = [];
-      if (data.journalSketches[journalDate].length >= 300) data.journalSketches[journalDate].shift();
-      data.journalSketches[journalDate].push(curStroke);
-      paintStrokesOnCanvas(cv, data.journalSketches[journalDate]);
-    });
-    cv.addEventListener("pointermove", (e) => {
-      if (activeId !== e.pointerId || !curStroke || !data) return;
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const ce of evs) {
-        if (curStroke.pts.length < 1200) curStroke.pts.push(ptOf(ce));
-      }
-      paintStrokesOnCanvas(cv, data.journalSketches?.[journalDate] || []);
-    });
-    const finishStroke = (e) => {
-      if (activeId !== e.pointerId || !curStroke) return;
-      activeId = null; curStroke = null;
-      if (!key || !data) return;
-      dirty = true; setStatus("Unsaved changes…");
-      updateJournalStatus($("private-journal")?.value || "");
-      clearTimeout(debounce);
-      debounce = setTimeout(async () => {
-        if (!key || !data) return;
-        await save();
-        if (!saveFailed && data) renderJournalSectionExtras();
-      }, 900);
-    };
-    cv.addEventListener("pointerup", finishStroke);
-    cv.addEventListener("pointercancel", finishStroke);
   }
 
   // 3-Emoji Day Ranker
@@ -1032,6 +1081,7 @@
     for (const [k, v] of Object.entries(data.journalEntries || {})) if (v?.trim()) set.add(k);
     for (const [k, v] of Object.entries(data.journalMoods || {})) if (v?.length) set.add(k);
     for (const [k, v] of Object.entries(data.journalSketches || {})) if (v?.length) set.add(k);
+    for (const [k, v] of Object.entries(data.journalExtras || {})) if (v?.some((x) => x.text.trim() || x.strokes.length)) set.add(k);
     return [...set].sort().reverse();
   }
 
@@ -1057,9 +1107,11 @@
       frag.append(cv);
       requestAnimationFrame(() => paintStrokesOnCanvas(cv, strokes));
     }
-    if (!text && !strokes.length && moods.length) {
+    const more = extrasList(dateKey).filter((x) => x.text.trim() || x.strokes.length).length;
+    if (!text && !strokes.length && moods.length && !more) {
       frag.append(el("p", "text-xs text-gray-400 italic mt-2", "Ranked with emojis (no written note)."));
     }
+    if (more) frag.append(el("p", "text-xs text-gray-500 mt-2", `+ ${more} more ${more === 1 ? "entry" : "entries"} on this day. Tap 🃏 Old entries to read them as cards.`));
     return frag;
   }
 
@@ -1275,16 +1327,14 @@
     if (jd) { jd.max = today; jd.value = journalDate; }
     const nextBtn = $("journal-next-day");
     if (nextBtn) nextBtn.disabled = journalDate >= today;
+    if (slotDate !== journalDate) { slotDate = journalDate; journalSlot = 0; }          // a new day starts on its first entry
+    journalSlot = Math.max(0, Math.min(journalSlot, extrasList(journalDate).length));
     const j = $("private-journal");
-    const entry = data.journalEntries?.[journalDate] || "";
+    const entry = entryText();
     if (j) { j.maxLength = LIMIT.journal; j.value = entry; }
+    renderEntryTabs();
     renderMoodPicker();
-    renderSketchTools();
-    setupSketchPad();
-    requestAnimationFrame(() => {
-      if (!data) return;
-      paintStrokesOnCanvas($("journal-sketch-canvas"), data.journalSketches?.[journalDate] || []);
-    });
+    mountPencil();
     updateJournalStatus(entry);
   }
   function renderJournalSectionExtras() {
@@ -1334,11 +1384,12 @@
     }
     box.append(grid);
   }
-  async function openJournalOn(dateKey) {
+  async function openJournalOn(dateKey, slot = 0) {
     const today = todayKey();
     const target = isDateKey(dateKey) && dateKey <= today ? dateKey : today;
     if (key && dirty) await flush();
     journalDate = target;
+    slotDate = target; journalSlot = Number.isInteger(slot) && slot > 0 ? slot : 0;
     const [y, m] = target.split("-").map(Number);
     journalCalMonth = { y, m: m - 1 };
     const dates = getAllJournalDatesDesc();
@@ -1763,10 +1814,10 @@
     let lastPhoneMode = isPhoneJournalUI();
     window.addEventListener("resize", () => {
       if (!key || !data || activeSection !== "journal") return;
-      paintStrokesOnCanvas($("journal-sketch-canvas"), data?.journalSketches?.[journalDate] || []);
       const curPhone = isPhoneJournalUI();
       if (curPhone !== lastPhoneMode) { lastPhoneMode = curPhone; renderJournalReader(); }
     });
+    document.querySelectorAll("[data-open-cards]").forEach((b) => b.addEventListener("click", openCards));
     $("journal-prev-day")?.addEventListener("click", () => shiftJournalDate(-1));
     $("journal-next-day")?.addEventListener("click", () => shiftJournalDate(1));
     $("journal-today-btn")?.addEventListener("click", () => openJournalOn(todayKey()));
