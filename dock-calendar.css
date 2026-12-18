@@ -1,0 +1,52 @@
+/* ============================================================
+   Youth Ladder Zambia: dock-calendar.css
+   Private events, export/import dialog and toast (notebook look)
+   ============================================================ */
+.dc-day, .dc-tools { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1.5px dashed rgba(43, 43, 43, 0.25); }
+.dc-day-head { font-weight: 700; font-size: 0.85rem; margin-bottom: 0.35rem; }
+.dc-quiet { font-size: 0.78rem; color: #6b7280; margin: 0.15rem 0; }
+.dc-ev { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0.55rem; margin-bottom: 0.4rem; background: #fffdf6; border: 1.5px solid rgba(43, 43, 43, 0.3); border-radius: 12px; }
+.dc-ev-e { font-size: 1.3rem; line-height: 1.2; }
+.dc-ev-body { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+.dc-ev-note { font-size: 0.8rem; color: #44403c; white-space: pre-wrap; margin-top: 0.15rem; }
+.dc-ev-acts { display: flex; gap: 0.3rem; flex: none; }
+.dc-mini, .dc-btn, .dc-up {
+  min-height: 40px; padding: 0.25rem 0.7rem; font-size: 0.8rem; font-weight: 700; cursor: pointer; color: #2b2b2b;
+  border: 1.5px solid #2b2b2b; border-radius: 10px; background: #fff; box-shadow: 1.5px 1.5px 0 #2b2b2b; display: inline-flex; align-items: center; justify-content: center;
+}
+.dc-btn.primary { background: #ffd166; }
+.dc-mini { min-height: 36px; padding: 0.15rem 0.5rem; }
+.dc-up { display: flex; width: 100%; justify-content: flex-start; text-align: left; margin-bottom: 0.35rem; font-weight: 600; box-shadow: none; border-color: rgba(43, 43, 43, 0.4); }
+.dc-mini:active, .dc-btn:active, .dc-up:active { transform: translate(1px, 1px); box-shadow: none; }
+.dc-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.dc-form { margin-top: 0.6rem; padding: 0.6rem; background: #fffdf6; border: 1.5px dashed rgba(43, 43, 43, 0.4); border-radius: 12px; display: flex; flex-direction: column; gap: 0.5rem; }
+.dc-form.hidden { display: none; }
+.dc-input { width: 100%; min-height: 40px; padding: 0.35rem 0.6rem; border: 1.5px solid rgba(43, 43, 43, 0.5); border-radius: 8px; background: #fff; font-size: 0.9rem; box-sizing: border-box; font-family: inherit; }
+.dc-narrow { max-width: 6rem; }
+.dc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.dc-lab { display: flex; flex-direction: column; font-size: 0.75rem; color: #57534e; gap: 0.15rem; }
+.dc-check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+.dc-check input { width: 1.1rem; height: 1.1rem; }
+.dc-btn:focus-visible, .dc-mini:focus-visible, .dc-up:focus-visible, .dc-input:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+
+.cal-day.has-event:not(.is-selected) { box-shadow: inset 0 0 0 2px rgba(124, 58, 237, 0.45); }
+
+/* dialog */
+.dc-back { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(43, 43, 43, 0.5); }
+.dc-dialog { width: 100%; max-width: 460px; max-height: 92vh; overflow: auto; padding: 1.1rem; background: #fffdf6; border: 2px solid #2b2b2b; border-radius: 16px; box-shadow: 4px 5px 0 rgba(43, 43, 43, 0.35); outline: none; }
+.dc-h { font-family: "Caveat", cursive; font-size: 1.7rem; font-weight: 600; margin: 0 0 0.4rem; }
+.dc-sub { font-family: "Caveat", cursive; font-size: 1.35rem; margin: 1rem 0 0.2rem; }
+.dc-warn { font-size: 0.82rem; line-height: 1.45; padding: 0.55rem 0.7rem; background: #fff3c4; border: 1.5px dashed #2b2b2b; border-radius: 10px; margin: 0 0 0.7rem; }
+.dc-opt { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.45rem 0.2rem; font-size: 0.88rem; cursor: pointer; }
+.dc-opt input { margin-top: 0.2rem; width: 1.15rem; height: 1.15rem; flex: none; }
+.dc-opt span { display: flex; flex-direction: column; }
+.dc-opt small { color: #6b7280; font-size: 0.76rem; }
+.dc-status { min-height: 1.2em; font-size: 0.85rem; color: #166534; margin: 0.5rem 0 0; }
+.dc-how { margin-top: 0.6rem; font-size: 0.82rem; }
+.dc-how summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.dc-how ul { margin: 0.3rem 0 0 1.1rem; padding: 0; line-height: 1.5; }
+.dc-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.dc-file:focus-visible { opacity: 1; position: static; width: auto; height: auto; }
+.dc-toast { position: fixed; left: 50%; bottom: 6rem; transform: translate(-50%, 12px); z-index: 1400; max-width: min(92vw, 380px); padding: 0.75rem 1rem; border-radius: 14px; background: #1f2937; color: #fff; font-size: 0.88rem; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; }
+.dc-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .dc-toast { transition: none; } }
