@@ -45,6 +45,7 @@
     adsScriptClient: "",
     filter: "all",
     lastSig: "",
+    soundedMove: new Map(),   // roomId -> move number whose sound + tap already played when the player touched the board
   };
 
   function el(tag, attrs = {}, ...kids) {
@@ -505,12 +506,19 @@
   function applyIncomingRoom(room) {
     if (!room) return;
     const prevMove = S.lastKnownMoveByRoom.get(room.id);
-    const prevStatus = S.openRoom?.id === room.id ? S.openRoom.status : null;
+    const prevRoom = S.openRoom?.id === room.id ? S.openRoom : null;
+    const prevStatus = prevRoom ? prevRoom.status : null;
     S.openRoom = room;
     S.lastKnownMoveByRoom.set(room.id, room.move_count);
     if (prevMove != null && room.move_count > prevMove) {
       S.localUI = { selected: null };
-      window.fx?.click?.();
+      const already = S.soundedMove.get(room.id);
+      if (already != null && already >= room.move_count) {
+        // our own move: its sound and tap already played the moment the player touched the board
+      } else if (window.gameSound && prevRoom) {
+        const uid = me()?.id;
+        window.gameSound.onRemote(prevRoom, room, uid && room.player1_id === uid ? 1 : uid && room.player2_id === uid ? 2 : 0);
+      } else window.fx?.click?.();
     }
     if (prevStatus && prevStatus !== "finished" && room.status === "finished" && room.winner != null) {
       const msg = room.winner === 0 ? "Match ended in a draw!" : `Player ${room.winner} wins ${G()?.BY_KEY[room.game_key]?.name || "the match"}!`;
@@ -707,6 +715,7 @@
     if (!sb || !me() || S.busy) return;
     S.busy = true;
     S.notice = "";
+    try { window.gameSound?.onLocal(room, nextState, winner, lastMove); S.soundedMove.set(room.id, room.move_count + 1); } catch { /* sound is optional */ }
     try {
       let data = null;
       if (S.backend === "api") {
@@ -731,6 +740,7 @@
       }
 
       if (!data?.ok) {
+        S.soundedMove.delete(room.id);
         if (data?.room) applyIncomingRoom(data.room);
         if (data?.reason === "not_your_turn") S.notice = "Waiting for the other player's turn.";
       } else if (data.room) {
@@ -740,6 +750,7 @@
         S.lobbyChannel?.send({ type: "broadcast", event: "lobby:refresh", payload: { roomId: data.room.id } });
       }
     } catch (err) {
+      S.soundedMove.delete(room.id);
       S.notice = friendly(err);
     } finally {
       S.busy = false;
@@ -1047,13 +1058,27 @@
     return { main };
   }
 
+  // piece sounds + phone vibration switches (the header 🔊 button still mutes everything)
+  function feelSwitches() {
+    const gs = window.gameSound;
+    if (!gs) return [];
+    const p = gs.prefs(), out = [];
+    const sw = (on, labelOn, labelOff, aria, flip) => {
+      const b = el("button", { type: "button", class: `ag-stat ag-toggle${on ? " is-on" : ""}`, "aria-pressed": String(on), "aria-label": aria, onclick: () => { flip(!on); if (!on) gs.preview(); S.lastSig = ""; renderGames(); } }, on ? labelOn : labelOff);
+      return b;
+    };
+    out.push(sw(p.sfx, "🔊 Piece sounds: on", "🔇 Piece sounds: off", "Piece sounds for every move", (v) => gs.setSfx(v)));
+    if (gs.supportsHaptics()) out.push(sw(p.haptics, "📳 Haptic taps: on", "📴 Haptic taps: off", "Light phone vibration when a piece is placed", (v) => gs.setHaptics(v)));
+    return out;
+  }
+
   function renderGames() {
     const layout = ensureGamesLayout();
     if (!layout) return;
     const { main } = layout;
 
     // Skip rebuilding the DOM when nothing visible changed (polling every few seconds).
-    const sig = JSON.stringify([me()?.id || null, S.rooms, S.openRoom, S.localUI, S.busy, S.notice, S.filter, S.spectatorsOnline]);
+    const sig = JSON.stringify([me()?.id || null, S.rooms, S.openRoom, S.localUI, S.busy, S.notice, S.filter, S.spectatorsOnline, window.gameSound?.prefs?.()]);
     if (sig === S.lastSig && main.children.length) { renderAdSpot(); return; }
     S.lastSig = sig;
 
@@ -1080,7 +1105,8 @@
       el("div", { class: "ag-hero-stats" },
         el("span", { class: "ag-stat" }, `🟢 ${live.length - waiting} live`),
         el("span", { class: "ag-stat" }, `⏳ ${waiting} waiting`),
-        el("span", { class: "ag-stat" }, `🎟️ Max ${MAX_PER_GAME} tables per game`)
+        el("span", { class: "ag-stat" }, `🎟️ Max ${MAX_PER_GAME} tables per game`),
+        ...feelSwitches()
       ),
       S.notice ? el("p", { class: "ag-notice", role: "alert" }, S.notice) : null
     );
