@@ -1,0 +1,57 @@
+/* ============================================================
+   Youth Ladder Zambia: pencil.css (Pencil journal toolbar, page and focus mode)
+   ============================================================ */
+.jp-root { position: relative; display: flex; flex-direction: column; gap: 0.55rem; }
+.jp-bar { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.55rem 0.6rem; background: #fffdf6; border: 2px solid rgba(43, 43, 43, 0.3); border-radius: 14px; }
+.jp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
+.jp-group { display: inline-flex; gap: 0.2rem; padding: 0.15rem; background: #f4efe2; border-radius: 12px; }
+.jp-spacer { flex: 1 1 0; }
+.jp-tool, .jp-btn, .jp-chip {
+  min-height: 38px; min-width: 38px; padding: 0.2rem 0.55rem; border-radius: 10px; cursor: pointer;
+  border: 1.5px solid rgba(43, 43, 43, 0.55); background: #fff; color: #2b2b2b; font-size: 0.8rem; font-weight: 700; line-height: 1.1;
+}
+.jp-tool { border-color: transparent; background: transparent; font-size: 1.25rem; padding: 0.1rem 0.4rem; }
+.jp-tool.is-on { background: #ffd166; border-color: #2b2b2b; box-shadow: 1.5px 1.5px 0 #2b2b2b; }
+.jp-chip.is-on { background: #c9f0e6; border-color: #2b2b2b; }
+.jp-btn:disabled { opacity: 0.4; cursor: default; }
+.jp-btn:not(:disabled):active, .jp-chip:active, .jp-tool:active { transform: translate(1px, 1px); }
+.jp-bar button:focus-visible, .jp-bar input:focus-visible, .jp-bar select:focus-visible, .jp-exit:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+.jp-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 38px; }
+.jp-swatch { width: 28px; height: 28px; min-height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: 2px solid rgba(43, 43, 43, 0.4); cursor: pointer; }
+.jp-swatch.is-on { border-color: #2b2b2b; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2b2b2b; transform: scale(1.1); }
+.jp-custom { width: 32px; height: 32px; padding: 0; border: 2px dashed rgba(43, 43, 43, 0.45); border-radius: 50%; background: none; cursor: pointer; }
+.jp-note { font-size: 0.78rem; color: #6b7280; }
+.jp-field { display: inline-flex; align-items: center; gap: 0.35rem; }
+.jp-lab { font-size: 0.72rem; font-weight: 700; color: #57534e; text-transform: uppercase; letter-spacing: 0.04em; }
+.jp-val { min-width: 2.6rem; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: #57534e; }
+.jp-range { width: 96px; accent-color: #7c3aed; }
+.jp-select { min-height: 36px; padding: 0.1rem 0.4rem; border-radius: 8px; border: 1.5px solid rgba(43, 43, 43, 0.5); background: #fff; font-size: 0.8rem; }
+
+.jp-stage {
+  position: relative; width: 100%; max-width: 760px; margin: 0 auto; aspect-ratio: 4 / 5;
+  border: 2px solid rgba(43, 43, 43, 0.35); border-radius: 14px; overflow: hidden; background: #fffdf6;
+  box-shadow: 0 6px 18px rgba(43, 43, 43, 0.12);
+}
+.jp-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; outline: none; }
+.jp-hint { margin: 0; font-size: 0.78rem; color: #6b7280; text-align: center; min-height: 1.2em; }
+.jp-exit { display: none; }
+
+/* focus mode: the page fills the screen */
+html.jp-lock, html.jp-lock body { overflow: hidden; }
+.jp-root.is-full {
+  position: fixed; inset: 0; z-index: 1500; gap: 0.35rem; padding: max(0.4rem, env(safe-area-inset-top)) 0.5rem max(0.4rem, env(safe-area-inset-bottom));
+  background: #f3ecdb; align-items: center;
+}
+.jp-root.is-full .jp-bar { width: 100%; max-width: 980px; }
+.jp-root.is-full .jp-stage { flex: 1 1 0; min-height: 0; width: auto; max-width: 100%; aspect-ratio: 4 / 5; height: auto; max-height: 100%; }
+.jp-root.is-full .jp-hint { display: none; }
+.jp-root.is-full .jp-exit { display: inline-flex; position: absolute; right: 0.7rem; bottom: calc(0.7rem + env(safe-area-inset-bottom)); min-height: 44px; padding: 0 1rem; align-items: center; border-radius: 999px; border: 2px solid #2b2b2b; background: #ffd166; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #2b2b2b; }
+
+/* old-entry sketch previews now crop to the drawing */
+.j-entry-sketch { height: auto; max-height: 240px; }
+
+@media (max-width: 520px) {
+  .jp-range { width: 78px; }
+  .jp-bar { padding: 0.45rem; }
+}
+@media (prefers-reduced-motion: reduce) { .jp-swatch { transition: none; } }
