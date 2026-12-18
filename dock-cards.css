@@ -1,0 +1,108 @@
+/* ============================================================
+   Youth Ladder Zambia: dock-cards.css
+   Floating journal cards (old entries), entry tabs in the editor
+   ============================================================ */
+
+/* ---------- editor: entries of the same day ---------- */
+.j-entry-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.j-entry-tab {
+  min-height: 38px; padding: 0.2rem 0.75rem; font-size: 0.82rem; font-weight: 700; cursor: pointer; color: #2b2b2b;
+  border: 1.5px solid rgba(43, 43, 43, 0.55); border-radius: 999px; background: #fff;
+}
+.j-entry-tab.is-on { background: #ffd166; border-color: #2b2b2b; box-shadow: 2px 2px 0 #2b2b2b; }
+.j-entry-add { border-style: dashed; background: #fffdf6; }
+.j-entry-del { min-width: 38px; padding: 0.2rem 0.5rem; border-color: rgba(185, 28, 28, 0.5); }
+.j-entry-tab:disabled { opacity: 0.45; cursor: default; }
+.j-entry-tab:focus-visible, .dcv-back button:focus-visible, .dcv-deckwrap:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+.j-open-cards { min-height: 40px; padding: 0.25rem 0.85rem; font-weight: 800; font-size: 0.82rem; cursor: pointer; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 12px; background: #fff; box-shadow: 2px 2px 0 #2b2b2b; }
+.j-open-cards:active { transform: translate(1px, 1px); box-shadow: none; }
+
+/* ---------- the pop-up ---------- */
+html.dcv-lock, html.dcv-lock body { overflow: hidden; overscroll-behavior: none; }
+.dcv-back {
+  position: fixed; inset: 0; z-index: 1600; display: flex; align-items: stretch; justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(90, 70, 140, 0.55), transparent 70%), rgba(30, 24, 50, 0.72);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: dcv-fade 0.2s ease-out; overscroll-behavior: contain;
+}
+.dcv-dialog {
+  position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 620px; height: 100%;
+  padding: max(8px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)); outline: none; color: #fff;
+}
+.dcv-top { display: flex; align-items: center; gap: 0.4rem; width: min(94vw, 540px); min-height: 46px; }
+.dcv-ic { width: 44px; height: 44px; flex: none; font-size: 1.05rem; line-height: 1; border-radius: 50%; border: 2px solid #fff; background: rgba(255, 255, 255, 0.15); color: #fff; cursor: pointer; }
+.dcv-ic:disabled { opacity: 0.35; cursor: default; }
+.dcv-ic:active:not(:disabled) { background: rgba(255, 255, 255, 0.35); }
+.dcv-close { margin-right: 0.2rem; font-size: 1.25rem; }
+.dcv-counter { flex: 1; text-align: center; font-weight: 800; font-size: 0.92rem; letter-spacing: 0.02em; min-width: 0; }
+.dcv-hint { margin: 0 0 12px; max-width: min(94vw, 540px); text-align: center; font-size: 0.72rem; line-height: 1.35; color: rgba(255, 255, 255, 0.8); }
+.dcv-hint.is-quiet { opacity: 0.5; }
+.dcv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* the area the pile lives in: on a phone it fills almost the whole screen */
+.dcv-area { position: relative; width: min(94vw, 540px); flex: 1 1 auto; min-height: 0; max-height: 860px; margin-bottom: 26px; }
+.dcv-dialog.has-stack .dcv-area { margin-bottom: 100px; }
+.dcv-underwrap, .dcv-deckwrap { position: absolute; inset: 0; }
+.dcv-underwrap { transform-origin: 50% 100%; pointer-events: none; will-change: transform, opacity; }
+.dcv-deckwrap { transform-origin: 50% 118%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; border-radius: 26px; will-change: transform; }
+.dcv-deckwrap:active { cursor: grabbing; }
+.dcv-deck { position: absolute; inset: 0; }
+.dcv-deck.dcv-enter { animation: dcv-pop 0.22s ease-out; }
+
+/* swipe captions (like Reigns' choice text) */
+.dcv-lab { position: absolute; top: 12px; z-index: 200; padding: 0.4rem 0.85rem; border-radius: 999px; border: 2px solid #2b2b2b; background: rgba(255, 255, 255, 0.94); color: #2b2b2b; font-weight: 800; font-size: 0.82rem; opacity: 0; pointer-events: none; max-width: 86%; }
+.dcv-lab.left { left: 10px; }
+.dcv-lab.right { right: 10px; }
+
+/* ---------- a card ---------- */
+.dcv-card {
+  --paper: #fffdf6; --tape: rgba(255, 209, 102, 0.85);
+  position: absolute; inset: 0; display: flex; flex-direction: column; padding: 20px 20px 14px 40px; color: #2b2b2b; text-align: left;
+  background-color: var(--paper);
+  background-image: linear-gradient(to right, transparent 33px, rgba(239, 68, 68, 0.28) 33px, rgba(239, 68, 68, 0.28) 34.5px, transparent 34.5px);
+  border: 2px solid rgba(43, 43, 43, 0.8); border-radius: 24px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), 3px 4px 0 rgba(43, 43, 43, 0.22);
+  transform-origin: 50% 100%;
+  transition: transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.2s ease, box-shadow 0.3s ease;
+  will-change: transform; overflow: hidden;
+}
+.dcv-card.tone-1 { --paper: #f1fbf5; --tape: rgba(94, 234, 212, 0.8); }
+.dcv-card.tone-2 { --paper: #fff3ea; --tape: rgba(251, 146, 160, 0.8); }
+.dcv-card.tone-3 { --paper: #f5f0ff; --tape: rgba(167, 139, 250, 0.75); }
+.dcv-card.is-raised { box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), 3px 4px 0 rgba(43, 43, 43, 0.22); }
+.dcv-card.is-leaving { transform: translate(58%, 5%) rotate(9deg) scale(0.98) !important; transition-duration: 0.22s !important; }
+.dcv-card.is-nudge { animation: dcv-nudge 0.35s ease; }
+.dcv-tape { position: absolute; top: -2px; left: 50%; width: 92px; height: 20px; transform: translateX(-50%) rotate(-2deg); background: var(--tape); border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+.dcv-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 0.6rem; margin-top: 8px; }
+.dcv-wd { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 2rem; line-height: 1; font-weight: 600; }
+.dcv-dt { flex-basis: 100%; order: 3; font-size: 0.78rem; font-weight: 700; color: #6b7280; }
+.dcv-moods { display: flex; gap: 0.2rem; font-size: 1.6rem; line-height: 1; }
+.dcv-body {
+  flex: 1 1 auto; min-height: 0; margin-top: 10px; padding-top: 2px; overflow: hidden;
+  background-image: repeating-linear-gradient(transparent, transparent 27px, rgba(96, 165, 250, 0.3) 27px, rgba(96, 165, 250, 0.3) 28px);
+  background-attachment: local;
+  -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent);
+}
+.dcv-card.is-raised .dcv-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; -webkit-mask-image: none; mask-image: none; touch-action: pan-y; }
+.dcv-meta { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #7c3aed; line-height: 28px; }
+.dcv-text { margin: 0; font-family: "Caveat", "Comic Sans MS", cursive; font-size: 1.4rem; line-height: 28px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dcv-quiet { color: #6b7280; font-style: italic; font-size: 1.25rem; }
+.dcv-sketch { display: block; width: 100%; height: 120px; margin: 8px 0 6px; border: 1.5px dashed rgba(43, 43, 43, 0.3); border-radius: 12px; background: rgba(255, 255, 255, 0.7); }
+.dcv-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+.dcv-edit { min-height: 44px; padding: 0.3rem 1rem; font-weight: 800; font-size: 0.85rem; cursor: pointer; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 12px; background: #ffd166; box-shadow: 2px 3px 0 #2b2b2b; }
+.dcv-edit:active { transform: translate(1px, 1px); box-shadow: none; }
+
+/* cards underneath: only a tab peeks out, and only when the top card is lifted */
+.dcv-card.is-under .dcv-foot, .dcv-card.is-under .dcv-edit { visibility: hidden; }
+.dcv-tab { position: absolute; left: 16px; right: 16px; bottom: 5px; height: 28px; padding: 0 0.4rem; text-align: left; font-size: 0.8rem; font-weight: 800; color: #4b4763; background: transparent; border: 0; border-radius: 8px; opacity: 0; pointer-events: none; cursor: pointer; transition: opacity 0.2s ease 0.1s; }
+.dcv-card.show-tab .dcv-tab { opacity: 1; pointer-events: auto; }
+.dcv-card:not(.is-under) .dcv-tab { display: none; }
+
+@keyframes dcv-fade { from { opacity: 0; } }
+@keyframes dcv-pop { from { transform: scale(0.96); } }
+@keyframes dcv-nudge { 0%, 100% { translate: 0 0; } 25% { translate: -8px 0; } 75% { translate: 8px 0; } }
+
+@media (max-width: 520px) { .dcv-wd { font-size: 1.8rem; } .dcv-card { padding-left: 38px; } .dcv-hint { font-size: 0.68rem; } }
+@media (prefers-reduced-motion: reduce) {
+  .dcv-card, .dcv-area, .dcv-tab { transition: none !important; }
+  .dcv-back, .dcv-deck.dcv-enter, .dcv-card.is-nudge { animation: none !important; }
+}
