@@ -425,7 +425,7 @@
 
   function onDown(e) {
     if (!M.api?.isOpen?.()) return;
-    if (e.pointerType === "pen") markPen();
+    if (e.pointerType === "pen") { markPen(); autoGuard(); }
     if (e.pointerType === "touch" && !fingerOn()) return;           // finger scrolls the page (palm rejection)
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (M.live || M.erasing) return;
@@ -523,6 +523,7 @@
   function setHint(msg) {
     if (!M.hint) return;
     if (msg) { M.hint.textContent = msg; return; }
+    if (G.on) { M.hint.textContent = "✍️ Draw mode: fingers and palms are ignored. Write with the Pencil; tap ✍️ with it (or hold a finger on ✍️) to unlock."; return; }
     const touch = (navigator.maxTouchPoints || 0) > 0;
     M.hint.textContent = M.penSeen ? "✓ Pencil detected: write directly. Fingers scroll the page (palm rejection)." + (fingerOn() ? " (Finger drawing is on.)" : "")
       : touch && !fingerOn() ? "Apple Pencil writes directly. Using a finger? Turn on ☝️ Finger draws."
@@ -565,14 +566,17 @@
     U.paper = document.createElement("select"); U.paper.className = "jp-select"; U.paper.setAttribute("aria-label", "Paper");
     for (const [v, l] of PAPERS) { const o = document.createElement("option"); o.value = v; o.textContent = l; U.paper.append(o); }
     U.paper.addEventListener("change", () => { M.prefs.paper = U.paper.value; savePrefs(); schedule(); });
-    row2.append(U.colors, lab("Size", U.size, U.sizeVal), lab("Smoothing", U.smooth, U.smoothVal), U.snap, U.finger, lab("Paper", U.paper));
+    U.guard = btn("jp-chip jp-guard", "✍️ Draw mode", "Draw mode: ignore touches from fingers and palms. Tap with the Pencil to switch, or hold a finger to unlock.", () => toggleGuard());
+    U.guard.setAttribute("data-hold", ""); U.guard._onHold = () => exitGuard(true);
+    row2.append(U.colors, lab("Size", U.size, U.sizeVal), lab("Smoothing", U.smooth, U.smoothVal), U.snap, U.finger, U.guard, lab("Paper", U.paper));
 
     bar.append(row1, row2);
     const stage = el("div", "jp-stage"); const cv = el("canvas", "jp-canvas"); cv.tabIndex = 0; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Drawing page. Use Apple Pencil, mouse or finger to write or draw.");
     const ink = document.createElement("canvas");
     stage.append(cv);
     const hint = el("p", "jp-hint"); hint.setAttribute("aria-live", "polite");
-    const exit = btn("jp-exit", "✕ Done", "Leave focus mode", () => toggleFull(false));
+    const exit = btn("jp-exit", "✕ Done", "Leave focus mode (hold a finger, or tap with the Pencil)", () => toggleFull(false));
+    exit.setAttribute("data-hold", ""); exit._onHold = () => toggleFull(false);
     root.append(bar, stage, hint, exit);
 
     M.root = root; M.cv = cv; M.ink = ink; M.stage = stage; M.hint = hint;
@@ -604,6 +608,8 @@
     } else U.colors.append(el("span", "jp-note", "Touch a stroke with the eraser to remove it."));
     U.snap.classList.toggle("is-on", !!M.prefs.snap); U.snap.setAttribute("aria-pressed", String(!!M.prefs.snap));
     U.finger.classList.toggle("is-on", fingerOn()); U.finger.setAttribute("aria-pressed", String(fingerOn()));
+    U.guard.classList.toggle("is-on", G.on); U.guard.setAttribute("aria-pressed", String(G.on)); U.guard.textContent = G.on ? "✍️ Draw mode: ON" : "✍️ Draw mode";
+    if (M.root) M.root.dataset.draw = G.on ? "on" : "off";
     U.paper.value = M.prefs.paper; U.smooth.disabled = k === "erase"; U.snap.disabled = k === "erase";
     refreshTouchAction(); updateButtons(); setHint(); schedule();
   }
@@ -618,6 +624,7 @@
     if (M.full) { M.holder = document.createComment("pencil-page"); M.root.before(M.holder); document.body.append(M.root); }
     else if (M.holder?.parentNode) { M.holder.replaceWith(M.root); M.holder = null; }
     M.root.classList.toggle("is-full", M.full);
+    if (M.full && M.penSeen) autoGuard();
     document.documentElement.classList.toggle("jp-lock", M.full);
     if (M.full) { M.fullKey = (e) => { if (e.key === "Escape") toggleFull(false); }; document.addEventListener("keydown", M.fullKey); M.cv.focus?.({ preventScroll: true }); }
     else if (M.fullKey) { document.removeEventListener("keydown", M.fullKey); M.fullKey = null; }
@@ -639,6 +646,103 @@
   }
 
   // =========================================================
+  // 5b. Draw mode: palm / finger guard
+  // =========================================================
+  // While Draw mode is on, a resting palm or a stray finger can't tap buttons, scroll, zoom, select text
+  // or open the long-press menu anywhere on the page. The Pencil (and a mouse) always work.
+  //   * Safari reports Apple Pencil as BOTH pointer events (pointerType "pen") and touch events
+  //     (touchType "stylus"); only touches with touchType "direct" (fingers / palms) are discarded.
+  //   * It turns on by itself the first time the Pencil touches the page, and off again when you leave.
+  //   * To turn it off: tap ✍️ with the Pencil, or HOLD a finger on it (a quick finger tap is ignored on purpose).
+  const G = { on: false, optOut: false, lastFinger: 0, lastPen: 0, hold: null, flashT: 0, io: null };
+  // Draw mode belongs to the Pencil page: the moment that page is hidden or gone (another dock section, locked, left the tab) it switches itself off
+  const padShowing = () => !!M.root && M.root.isConnected && M.root.getClientRects().length > 0;
+  const HOLD_MS = 650;
+  const isFingerTouchEvent = (e) => {
+    const t = e.changedTouches && e.changedTouches.length ? [...e.changedTouches] : [];
+    return !(t.length && t.every((x) => x.touchType === "stylus"));       // no stylus info = treat as a finger
+  };
+  const fingerCanvas = (target) => M.prefs.finger && !!target?.closest?.(".jp-canvas");
+  const inTextField = (target) => !!target?.closest?.("textarea, input:not([type=range]):not([type=checkbox]):not([type=color])");
+
+  function flashHint() {
+    const now = performance.now(); if (now - G.flashT < 2500 || !M.hint) return; G.flashT = now;
+    setHint("✍️ Draw mode is on, so fingers and palms are ignored. Use the Pencil, or hold a finger on ✍️ to unlock.");
+    setTimeout(() => { if (G.on) setHint(); }, 2600);
+  }
+  function startHold(elm) {
+    if (G.hold) return;
+    elm.classList.add("is-holding");
+    G.hold = { elm, t: setTimeout(() => { const h = G.hold; G.hold = null; h.elm.classList.remove("is-holding"); try { navigator.vibrate?.(10); } catch { /* optional */ } h.elm._onHold?.(); }, HOLD_MS) };
+  }
+  function cancelHold(showHint) {
+    if (!G.hold) return;
+    clearTimeout(G.hold.t); G.hold.elm.classList.remove("is-holding"); G.hold = null; if (showHint) flashHint();
+  }
+
+  function guardTouch(e) {
+    if (!G.on) return;
+    if (!padShowing()) { exitGuard(false); return; }
+    if (!isFingerTouchEvent(e) || fingerCanvas(e.target)) return;
+    if (e.cancelable) e.preventDefault();                       // no tap, no scroll, no pinch, no selection
+    e.stopImmediatePropagation();
+    G.lastFinger = performance.now();
+    if (e.type === "touchstart" && !e.target.closest?.("[data-hold]")) flashHint();
+  }
+  function guardPointer(e) {
+    if (!G.on) return;
+    if (!padShowing()) { exitGuard(false); return; }
+    const now = performance.now();
+    if (e.pointerType === "pen") { G.lastPen = now; return; }
+    if (e.pointerType !== "touch" || fingerCanvas(e.target)) return;
+    const hold = e.target.closest?.("[data-hold]");
+    if (hold) { if (e.type === "pointerdown") startHold(hold); else if (e.type === "pointerup" || e.type === "pointercancel") cancelHold(true); }
+    e.stopImmediatePropagation(); G.lastFinger = now;
+  }
+  function guardClick(e) {
+    if (!G.on) return;
+    if (!padShowing()) { exitGuard(false); return; }
+    if (e.pointerType === "pen" || e.pointerType === "mouse") return;
+    const fromTouch = e.pointerType === "touch" || (G.lastFinger > G.lastPen && performance.now() - G.lastFinger < 1000);
+    if (!fromTouch || fingerCanvas(e.target)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }
+  function guardMisc(e) {
+    if (!G.on) return;
+    if (e.type === "selectstart" && inTextField(e.target)) return;      // typing in the journal still works
+    if (e.type === "contextmenu" && e.pointerType === "mouse") return;
+    e.preventDefault();
+  }
+  const GUARD_LISTENERS = [
+    ["touchstart", guardTouch, { capture: true, passive: false }], ["touchmove", guardTouch, { capture: true, passive: false }],
+    ["touchend", guardTouch, { capture: true, passive: false }], ["touchcancel", guardTouch, { capture: true, passive: false }],
+    ["pointerdown", guardPointer, true], ["pointermove", guardPointer, true], ["pointerup", guardPointer, true], ["pointercancel", guardPointer, true],
+    ["click", guardClick, true], ["dblclick", guardClick, true], ["mousedown", guardClick, true], ["mouseup", guardClick, true], ["auxclick", guardClick, true],
+    ["contextmenu", guardMisc, true], ["selectstart", guardMisc, true], ["dragstart", guardMisc, true],
+    ["gesturestart", guardMisc, true], ["gesturechange", guardMisc, true], ["gestureend", guardMisc, true],
+  ];
+  function enterGuard(manual) {
+    if (G.on || !M.root) return;
+    G.on = true; if (manual) G.optOut = false;
+    document.documentElement.classList.add("jp-draw");
+    try { window.getSelection()?.removeAllRanges(); } catch { /* ignore */ }
+    for (const [t, fn, o] of GUARD_LISTENERS) window.addEventListener(t, fn, o);
+    // react immediately (not on the next touch) when the page disappears
+    try { G.io = new IntersectionObserver((en) => { if (G.on && en.every((x) => !x.isIntersecting) && !padShowing()) exitGuard(false); }); G.io.observe(M.root); } catch { /* old browsers: the per-touch check still covers it */ }
+    if (M.ui.guard) syncUi(); setHint();
+  }
+  function exitGuard(manual) {
+    if (!G.on) return;
+    G.on = false; if (manual) G.optOut = true;
+    cancelHold(false); document.documentElement.classList.remove("jp-draw");
+    try { G.io?.disconnect(); } catch { /* ignore */ } G.io = null;
+    for (const [t, fn, o] of GUARD_LISTENERS) window.removeEventListener(t, fn, o);
+    if (M.ui.guard) syncUi(); setHint();
+  }
+  const toggleGuard = () => (G.on ? exitGuard(true) : enterGuard(true));
+  function autoGuard() { if (!G.on && !G.optOut) enterGuard(false); }       // the Pencil touched the page: switch on by itself
+
+  // =========================================================
   // 6. Public API for dock.js
   // =========================================================
   function mount(host, api) {
@@ -653,6 +757,7 @@
     requestAnimationFrame(() => { fullRedraw(); setTimeout(fullRedraw, 80); });
   }
   function unmount(keepHost) {
+    exitGuard(false); G.optOut = false;                       // leaving the journal page always hands the screen back to fingers
     clearTimeout(M.live?.holdT); M.live = null; M.erasing = null;
     if (M.full) toggleFull(false);
     M.holder?.remove(); M.holder = null;
@@ -663,6 +768,7 @@
   }
   window.dockPencil = {
     mount, unmount, paint, refresh: fullRedraw,
-    __test: { OneEuro, rdp, recognize, segDist, pathLen, PAGE, REF_W },
+    __test: { OneEuro, rdp, recognize, segDist, pathLen, PAGE, REF_W, guardOn: () => G.on },
+    drawMode: { on: () => G.on, enter: () => enterGuard(true), exit: () => exitGuard(true) },
   };
 })();
