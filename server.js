@@ -20,6 +20,7 @@ app.use((req, res, next) => {
     '/post-delete.sql',
     '/forum-games.sql',
     '/forum-ads.sql',
+    '/support-page.sql',
   ];
   if (blocked.includes(req.path)) {
     return res.status(404).send('Not found');
@@ -570,6 +571,7 @@ const SQL_EXPORT_FILES = [
   'post-delete.sql',
   'forum-games.sql',
   'forum-ads.sql',
+  'support-page.sql',
 ];
 const SQL_EXPORT_SET = new Set(SQL_EXPORT_FILES);
 
