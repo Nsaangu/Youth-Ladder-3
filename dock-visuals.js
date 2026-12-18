@@ -95,7 +95,9 @@
         aria += done ? `, ${done} check-ins` : "";
         aria += slipped ? ", a slip" : "";
         aria += journalDays.has(key) ? ", journal entry saved" : "";
-        interactive = !future;
+        const nEv = vm.eventsByDay?.[key]?.length || 0;
+        if (nEv) { cls += " has-event"; aria += `, ${nEv} event${nEv === 1 ? "" : "s"}`; }
+        interactive = true;                      // future days too, so planned events can be opened
       } else if (item.kind === "bad") {
         if (item.slips.includes(key)) { cls += " slip"; aria += ", slipped"; }
         else if (n >= dayNum(item.startedOn) && !future) { cls += " clean"; aria += ", clean day"; }
@@ -120,11 +122,12 @@
       }
       cell.setAttribute("aria-label", aria);
       cell.append(el("span", "cal-num", label));
-      if (!item && (journalDays.has(key) || moneyDays.has(key))) {
+      if (!item && (journalDays.has(key) || moneyDays.has(key) || vm.eventsByDay?.[key]?.length)) {
         const marks = el("span", "cal-marks");
         const dayMood = vm.journalMoods?.[key]?.[0];
         if (journalDays.has(key)) marks.append(el("span", "cal-dot", dayMood || "📓"));
         if (moneyDays.has(key)) marks.append(el("span", "cal-dot", "💰"));
+        if (vm.eventsByDay?.[key]?.length) marks.append(el("span", "cal-dot", "📅"));
         cell.append(marks);
       }
       grid.append(cell);
@@ -135,7 +138,16 @@
       ? "Tap any day to see check-ins and open its journal. 📓 = journal entry. 💰 = money logged. ✖ = a slip."
       : item.kind === "bad" ? "Green = clean day. ✖ = a slip (the streak restarts the next day)."
       : "Tap a day to tick or untick it. Stamped days build your streak.";
-    box.append(el("p", "cal-legend", legend));
+    box.append(el("p", "cal-legend", legend + (!item ? " 📅 = event." : "")));
+    if (!item) window.dockCalendar?.renderTools(box, calApi(), vm);
+  }
+
+  // what dock-calendar.js needs from us: redraw after a change, and jump to a day
+  function calApi() {
+    return {
+      redraw: () => handlers?.refresh?.(),
+      selectDay: (key) => { selectedDay = key; const [y, m] = key.split("-").map(Number); viewMonth = { y, m: m - 1 }; drawCalendar(); drawDaySummary(); },
+    };
   }
 
   // ---------- selected day summary (links Calendar <-> Journal) ----------
@@ -149,10 +161,13 @@
     const card = el("div", "cal-day-card");
     const head = el("div", "cal-day-card-head");
     head.append(el("strong", "", `📌 ${nice}` + (key === vm.today ? " (Today)" : "")));
-    const jBtn = el("button", "cal-nav", vm.journalEntries?.[key] ? "📓 Read / Edit Journal" : "📓 Write Journal");
-    jBtn.type = "button";
-    jBtn.addEventListener("click", () => handlers.openJournal?.(key));
-    head.append(jBtn);
+    const isFuture = key > vm.today;
+    if (!isFuture) {
+      const jBtn = el("button", "cal-nav", vm.journalEntries?.[key] ? "📓 Read / Edit Journal" : "📓 Write Journal");
+      jBtn.type = "button";
+      jBtn.addEventListener("click", () => handlers.openJournal?.(key));
+      head.append(jBtn);
+    }
     card.append(head);
 
     const moods = vm.journalMoods?.[key] || [];
@@ -174,9 +189,10 @@
     if (entry) {
       const snippet = entry.length > 140 ? entry.slice(0, 140).trimEnd() + "…" : entry;
       card.append(el("p", "cal-journal-preview mt-2", `“${snippet}”`));
-    } else if (!doneItems.length && !slippedItems.length && !moods.length) {
+    } else if (!doneItems.length && !slippedItems.length && !moods.length && !isFuture) {
       card.append(el("p", "text-xs text-gray-400 italic mt-1", "No check-ins or journal entry for this day yet."));
     }
+    window.dockCalendar?.renderDay(card, key, calApi());
     box.append(card);
   }
 
