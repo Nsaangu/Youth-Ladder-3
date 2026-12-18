@@ -260,14 +260,20 @@ function updateRoleUI() {
 }
 
 function render() {
-  setHTML("helplines-list", state.helplines.map((line) => `
-    <div class="p-4 bg-blue-50 rounded-lg flex justify-between items-center">
-      <div>
-        <h3 class="font-bold text-blue-800">${esc(line.name)}</h3>
-        <p class="text-sm text-gray-600 mt-1">${esc(line.number)}</p>
+  const PHONE_ICON = '<svg class="sp-ico sp-line-ico" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true" focusable="false"><path class="f" d="M20 8h24q4 0 4 4v40q0 4-4 4H20q-4 0-4-4V12q0-4 4-4Z"/><path d="M27 14h10M30 50h4"/><path d="M52 16c4 3 4 9 0 12M56 12c7 6 7 16 0 22"/></svg>';
+  setHTML("helplines-list", state.helplines.length ? state.helplines.map((line) => {
+    const dial = String(line.number || "").replace(/[^\d+]/g, "");
+    return `
+    <div class="sp-line">
+      ${PHONE_ICON}
+      <div class="sp-line-body">
+        <h4 class="sp-line-name">${esc(line.name)}</h4>
+        <p class="sp-line-num">${esc(line.number)}</p>
       </div>
-      ${role() === "developer" ? `<button onclick="deleteHelpline(${Number(line.id)})" class="text-red-500"><i class="fa fa-trash"></i></button>` : ""}
-    </div>`).join(""));
+      ${dial.replace(/\D/g, "").length >= 3 ? `<a class="sp-btn primary" href="tel:${esc(dial)}" aria-label="Call ${esc(line.name)}">📞 Call</a>` : ""}
+      ${role() === "developer" ? `<button type="button" onclick="deleteHelpline(${Number(line.id)})" class="sp-line-del" aria-label="Delete ${esc(line.name)}"><i class="fa fa-trash"></i></button>` : ""}
+    </div>`;
+  }).join("") : '<p class="sp-muted">No helplines have been added yet. A developer can add them from the Developer panel.</p>');
 
   const splitTopic = (raw) => {
     const s = String(raw || "");
