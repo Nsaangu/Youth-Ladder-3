@@ -51,7 +51,7 @@
     src.connect(filt); filt.connect(g); g.connect(master);
     src.start(now, rand(0, 0.5)); src.stop(now + dur + 0.05);
   }
-  function tone({ t = 0, dur = 0.06, f = 200, f2 = null, type = "sine", gain = 0.03 }) {
+  function tone({ t = 0, dur = 0.06, f = 200, f2 = null, type = "sine", gain = 0.03, atk = 0.008 }) {
     const c = audio(); if (!c) return;
     const now = c.currentTime + t;
     const o = c.createOscillator(); o.type = type;
@@ -59,7 +59,7 @@
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, now + dur);
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(gain, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(gain, now + Math.min(atk, dur / 2));
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     o.connect(g); g.connect(master);
     o.start(now); o.stop(now + dur + 0.05);
@@ -96,6 +96,38 @@
     noise({ dur, f: f1, f2: Math.min(4200, f1 * 2.1), q: 0.7, gain: 0.055 });
     noise({ t: dur * 0.45, dur: dur * 0.6, f: 2400, f2: 950, q: 0.8, gain: 0.04 });
     tone({ t: dur * 0.82, dur: 0.025, f: 340, f2: 180, gain: 0.012 });
+  }
+  // Playing cards brushing against each other (journal card viewer).
+  //   lift    a card slides up off the pile        shuffle  riffle: the top card goes to the back
+  //   swipe   a card is flicked away               settle   a card comes to rest on the pile
+  // Friction is faked with many tiny filtered-noise grains, then a soft paper thud when a card lands.
+  function cardBrush(kind = "lift", speed = 1) {
+    const s = Math.max(0.3, Math.min(2.5, Number(speed) || 1));
+    const BOOST = 1.5;                                            // a little louder than the other small sounds, so the brushing is easy to hear
+    const nz = (o) => noise({ ...o, gain: (o.gain ?? 0.05) * BOOST });
+    const tn = (o) => tone({ ...o, gain: (o.gain ?? 0.05) * BOOST });
+    const grains = (n, t0, span, f0, f1, g) => {
+      for (let i = 0; i < n; i++) nz({ t: t0 + (span / n) * i + rand(0, 0.008), dur: rand(0.012, 0.032), f: rand(f0, f1), q: rand(0.8, 1.9), gain: g * rand(0.5, 1) });
+    };
+    if (kind === "lift") {
+      nz({ dur: 0.12, f: 1700, f2: 4300, q: 0.9, gain: 0.034 });
+      grains(6, 0.008, 0.1, 3000, 6800, 0.017);
+    } else if (kind === "settle") {
+      nz({ dur: 0.085, f: 3900, f2: 1700, q: 0.8, gain: 0.03 });
+      grains(3, 0, 0.06, 2500, 5200, 0.012);
+      nz({ t: 0.05, dur: 0.05, type: "lowpass", f: 540, gain: 0.034 });
+      tn({ t: 0.05, dur: 0.04, f: 135, f2: 82, gain: 0.013 });
+    } else if (kind === "shuffle") {
+      for (let i = 0; i < 4; i++) nz({ t: i * 0.058 + rand(0, 0.014), dur: 0.1, f: 1900 + i * 420, f2: 5400, q: 1, gain: 0.03 });
+      grains(12, 0, 0.3, 2400, 7200, 0.015);
+      nz({ t: 0.25, dur: 0.055, type: "lowpass", f: 600, gain: 0.036 });
+      tn({ t: 0.255, dur: 0.04, f: 128, f2: 80, gain: 0.014 });
+    } else {            // swipe
+      const dur = Math.max(0.12, Math.min(0.26, 0.27 - s * 0.07));
+      nz({ dur, f: 900 + s * 480, f2: 5200, q: 0.8, gain: 0.05 });
+      grains(9, 0, dur, 3000, 7600, 0.02);
+      nz({ t: dur * 0.8, dur: 0.05, type: "lowpass", f: 560, gain: 0.03 });
+    }
   }
   function whistle() { tone({ dur: 0.45, f: 500, f2: 1500, type: "triangle", gain: 0.012 }); }
   function boom() {
@@ -633,7 +665,9 @@
     return hypeRxQueue;
   }
 
-  window.fx = { celebrate, fireworks, hypeFirework, hypeReceived, encourageFlower, encourageReceived, risingCPiano, pageFlip, click, cardSlide, notebookFlip, roseBloom, setSound, soundOn: () => soundOn };
+  window.fx = { celebrate, fireworks, hypeFirework, hypeReceived, encourageFlower, encourageReceived, risingCPiano, pageFlip, click, cardSlide, cardBrush, notebookFlip, roseBloom, setSound, soundOn: () => soundOn,
+    // building blocks for other sound modules (games-sound.js): same audio context, same mute button
+    synth: { noise, tone, rand, ready: () => !!audio() } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountToggle); else mountToggle();
 })();
