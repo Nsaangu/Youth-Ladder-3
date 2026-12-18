@@ -1311,3 +1311,8 @@
 @media (max-width: 380px) {
   .ag-catalog-grid { grid-template-columns: 1fr; }
 }
+
+/* piece sound / haptic switches in the games header */
+.ag-toggle { cursor: pointer; min-height: 36px; font-family: inherit; color: #44403c; }
+.ag-toggle.is-on { background: #c9f0e6; border-style: solid; }
+.ag-toggle:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
