@@ -889,6 +889,7 @@
       ["forum-hype.sql", "Anonymous Hype Up & Encourage for posts & comments"],
       ["post-delete.sql", "Author self-service post take-down policies & RPC"],
       ["forum-games.sql", "Chess, Checkers & 11 African games: tables, 5-per-game limit & spectator hype (re-run to upgrade)"],
+      ["support-page.sql", "Support page: events beta (countdown, banner, calendar) & private help requests to the team"],
       ["forum-ads.sql", "Per-account ad preference & AdSense site settings"],
       ["delete-user.sql", "Account self-deletion & admin deletion audit log"],
     ];
