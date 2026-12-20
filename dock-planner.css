@@ -1,0 +1,59 @@
+/* ============================================================
+   Youth Ladder Zambia: dock-planner.css
+   Full goal planner: Gantt chart + milestone checks (notebook look)
+   ============================================================ */
+.pl-quiet { font-size: 0.78rem; color: #6b7280; margin: 0.15rem 0; }
+.pl-teaser { padding: 0.8rem; background: #fffdf6; border: 1.5px dashed rgba(43, 43, 43, 0.45); border-radius: 14px; font-size: 0.88rem; line-height: 1.5; }
+.pl-teaser p { margin: 0 0 0.6rem; }
+.pl-lock { font-family: "Caveat", cursive; font-size: 1.5rem; font-weight: 600; }
+.pl-tabs { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.4rem; }
+.pl-tab, .pl-chip, .pl-lab {
+  cursor: pointer; font-family: inherit; color: #2b2b2b; background: #fff; border: 1.5px solid #2b2b2b; border-radius: 999px;
+  min-height: 40px; padding: 0.2rem 0.85rem; font-size: 0.82rem; font-weight: 700; white-space: nowrap; flex: none;
+}
+.pl-tab.is-on, .pl-chip.is-on { background: #ffd166; box-shadow: 1.5px 1.5px 0 #2b2b2b; }
+.pl-new { border-style: dashed; }
+.pl-head { margin: 0.4rem 0; }
+.pl-title { display: flex; flex-direction: column; font-size: 1rem; }
+.pl-prog { height: 12px; margin: 0.35rem 0; border: 1.5px solid #2b2b2b; border-radius: 999px; background: #fff; overflow: hidden; }
+.pl-prog span { display: block; height: 100%; background: #72dcc2; transition: width 0.3s ease; }
+.pl-zoom { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0; }
+.pl-chip { min-height: 36px; font-size: 0.78rem; }
+
+.pl-gantt { display: flex; border: 1.5px solid #2b2b2b; border-radius: 12px; overflow: hidden; background: #fffdf6; }
+.pl-labels { flex: none; border-right: 1.5px solid #2b2b2b; background: #fffdf6; }
+.pl-lab-head { height: 34px; padding: 0.55rem 0.5rem 0; font-size: 0.7rem; font-weight: 700; color: #57534e; border-bottom: 1.5px solid #2b2b2b; box-sizing: border-box; }
+.pl-lab { display: block; width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; padding: 0 0.45rem; min-height: 0; }
+.pl-lab:nth-child(odd) { background: rgba(43, 43, 43, 0.045); }
+.pl-lab.is-hl { background: #fff3c4; }
+.pl-scroll { overflow-x: auto; flex: 1; min-width: 0; -webkit-overflow-scrolling: touch; }
+.pl-scroll svg { display: block; max-width: none; }
+.pl-bar { cursor: pointer; }
+.pl-bar.is-hl rect:first-child { stroke-width: 3; }
+.pl-bar:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; }
+.pl-ms { cursor: pointer; }
+.pl-legend { font-size: 0.74rem; color: #6b7280; margin: 0.35rem 0 0.6rem; }
+
+.pl-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.pl-phase, .pl-edit { background: #fffdf6; border: 1.5px solid rgba(43, 43, 43, 0.4); border-radius: 12px; padding: 0.15rem 0.6rem 0.55rem; }
+.pl-phase > summary { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-height: 44px; cursor: pointer; font-size: 0.9rem; }
+.pl-sum-t { font-weight: 700; flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.pl-pill { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.5rem; background: #ffd166; border: 1.5px solid #2b2b2b; border-radius: 999px; }
+.pl-check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.88rem; min-height: 40px; padding: 0.2rem 0; cursor: pointer; flex: 1; min-width: 0; }
+.pl-check input { width: 1.3rem; height: 1.3rem; margin-top: 0.1rem; flex: none; accent-color: #16a34a; }
+.pl-check span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.pl-check small { color: #6b7280; font-size: 0.74rem; }
+.pl-ms-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; border-top: 1px dashed rgba(43, 43, 43, 0.2); }
+.pl-ms-row.is-done strong { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #57534e; }
+.pl-ms-row.is-late small { color: #b45309; }
+.pl-date { width: auto; max-width: 9.5rem; flex: none; }
+.pl-inline { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
+.pl-inline .dc-input:first-child { flex: 1 1 10rem; width: auto; }
+.pl-addphase { padding: 0.5rem; border: 1.5px dashed rgba(43, 43, 43, 0.4); border-radius: 12px; }
+.pl-edit { margin-top: 0.5rem; padding-bottom: 0.4rem; }
+.pl-edit > summary { min-height: 40px; display: flex; align-items: center; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.pl-edit .dc-input { margin-bottom: 0.4rem; }
+.pl-plan-edit { margin-top: 0.7rem; }
+.pl-phase summary:focus-visible, .pl-edit summary:focus-visible, .pl-tab:focus-visible, .pl-chip:focus-visible, .pl-lab:focus-visible, .pl-scroll:focus-visible, .pl-check input:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+.cal-day.has-milestone:not(.is-selected) { box-shadow: inset 0 0 0 2px rgba(22, 163, 74, 0.55); }
+@media (prefers-reduced-motion: reduce) { .pl-prog span { transition: none; } }
