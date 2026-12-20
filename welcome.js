@@ -15,7 +15,7 @@
   const cfg = window.YL_CONFIG || {};
   const configured = !!cfg.SUPABASE_URL && !!cfg.SUPABASE_ANON_KEY && !String(cfg.SUPABASE_URL).includes("YOUR-") && !String(cfg.SUPABASE_ANON_KEY).includes("YOUR-");
   const PENDING_KEY = "ylz-pending-email";
-  const WELCOME_URL = () => `${location.origin}/welcome`;
+  const WELCOME_URL = () => `${window.YL_SITE_URL || location.origin}/welcome`;
 
   // Read the link BEFORE the Supabase client starts (it removes the #hash once it has used it).
   const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
