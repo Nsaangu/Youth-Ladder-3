@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="./support.css">
     <link rel="stylesheet" href="./pencil.css">
     <link rel="stylesheet" href="./dock-calendar.css">
+    <link rel="stylesheet" href="./dock-planner.css">
     <link rel="stylesheet" href="./dock-cards.css">
 </head>
 <body class="bg-gray-50 text-gray-700 min-h-screen scrap-paper">
@@ -234,6 +235,11 @@
                     <div id="dock-calendar-day" class="mt-3"></div>
                 </div>
                 <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-1">🗺 Full Goal Planner</h3>
+                    <p class="text-xs text-gray-500 mb-3">Big goals, like a language course or an exam. Phases on a Gantt chart, milestone checks and fireworks.</p>
+                    <div id="dock-planner"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
                     <h3 class="dock-card-title mb-2">🎯 Progress to Goals</h3>
                     <p class="text-xs text-gray-500 mb-3">Live progress toward your personal growth goals and money targets.</p>
                     <div id="dock-goals-progress"></div>
@@ -317,6 +323,7 @@
                     <p class="text-xs text-gray-500 mb-3">Update your progress as you go, or tick a goal when you have achieved it.</p>
                     <input id="new-goal" type="text" placeholder="Add a new personal goal" class="w-full border rounded-lg p-3 mb-3">
                     <button id="add-goal" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold mb-3">Add Goal</button>
+                    <button id="goal-to-planner" type="button" class="border-2 border-gray-800 bg-yellow-200 px-4 py-2 rounded-lg font-bold mb-3 ml-1" style="min-height:44px">🗺 Full planner mode</button>
                     <div id="goals-list" class="text-gray-700"></div>
                 </div>
             </div>
@@ -436,6 +443,7 @@
     <script src="./vendor/perfect-freehand.js"></script>
     <script src="./dock-pencil.js"></script>
     <script src="./dock-calendar.js"></script>
+    <script src="./dock-planner.js"></script>
     <script src="./dock-cards.js"></script>
     <script src="./dock.js"></script>
     <script src="./finance-core.js"></script>
