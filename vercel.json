@@ -1,9 +1,8 @@
 {
   "outputDirectory": ".",
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api"
-    }
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/welcome", "destination": "/welcome.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
