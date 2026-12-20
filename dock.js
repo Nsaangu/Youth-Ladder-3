@@ -585,6 +585,7 @@
     return {
       today, weekly, streaks, calendarItems,
       eventsByDay: window.dockCalendar?.eventsByDay?.() || {},
+      plannerByDay: window.dockPlanner?.milestonesByDay?.() || {},
       journalDates: [...jDates].sort(),
       journalEntries: data.journalEntries || {},
       journalMoods: data.journalMoods || {},
