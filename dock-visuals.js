@@ -24,18 +24,19 @@
     return e;
   }
   const dayNum = (k) => { const [y, m, d] = k.split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
-  const IDS = ["dock-calendar", "dock-calendar-day", "dock-goals-progress", "dock-streaks", "dock-weekly"];
+  const IDS = ["dock-calendar", "dock-calendar-day", "dock-planner", "dock-goals-progress", "dock-streaks", "dock-weekly"];
 
   let vm = null, handlers = null, viewMonth = null, selected = "all", selectedDay = null;
 
   function render(model, h) {
     vm = model; handlers = h;
     if (!selectedDay || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)) selectedDay = vm.today;
-    drawCalendar(); drawDaySummary(); drawGoalsProgress(); drawStreaks(); drawWeekly();
+    drawCalendar(); drawDaySummary(); window.dockPlanner?.render(vm, calApi()); drawGoalsProgress(); drawStreaks(); drawWeekly();
   }
   function clear() {
     vm = null; handlers = null; viewMonth = null; selected = "all"; selectedDay = null;
     for (const id of IDS) $(id)?.replaceChildren();
+    window.dockPlanner?.clear();
   }
   const empty = (msg) => el("p", "text-sm text-gray-400 italic", msg);
 
@@ -97,6 +98,8 @@
         aria += journalDays.has(key) ? ", journal entry saved" : "";
         const nEv = vm.eventsByDay?.[key]?.length || 0;
         if (nEv) { cls += " has-event"; aria += `, ${nEv} event${nEv === 1 ? "" : "s"}`; }
+        const nMs = vm.plannerByDay?.[key]?.length || 0;
+        if (nMs) { cls += " has-milestone"; aria += `, ${nMs} planner milestone${nMs === 1 ? "" : "s"}`; }
         interactive = true;                      // future days too, so planned events can be opened
       } else if (item.kind === "bad") {
         if (item.slips.includes(key)) { cls += " slip"; aria += ", slipped"; }
@@ -122,12 +125,13 @@
       }
       cell.setAttribute("aria-label", aria);
       cell.append(el("span", "cal-num", label));
-      if (!item && (journalDays.has(key) || moneyDays.has(key) || vm.eventsByDay?.[key]?.length)) {
+      if (!item && (journalDays.has(key) || moneyDays.has(key) || vm.eventsByDay?.[key]?.length || vm.plannerByDay?.[key]?.length)) {
         const marks = el("span", "cal-marks");
         const dayMood = vm.journalMoods?.[key]?.[0];
         if (journalDays.has(key)) marks.append(el("span", "cal-dot", dayMood || "📓"));
         if (moneyDays.has(key)) marks.append(el("span", "cal-dot", "💰"));
         if (vm.eventsByDay?.[key]?.length) marks.append(el("span", "cal-dot", "📅"));
+        if (vm.plannerByDay?.[key]?.length) marks.append(el("span", "cal-dot", "🎯"));
         cell.append(marks);
       }
       grid.append(cell);
@@ -138,7 +142,7 @@
       ? "Tap any day to see check-ins and open its journal. 📓 = journal entry. 💰 = money logged. ✖ = a slip."
       : item.kind === "bad" ? "Green = clean day. ✖ = a slip (the streak restarts the next day)."
       : "Tap a day to tick or untick it. Stamped days build your streak.";
-    box.append(el("p", "cal-legend", legend + (!item ? " 📅 = event." : "")));
+    box.append(el("p", "cal-legend", legend + (!item ? " 📅 = event. 🎯 = planner milestone." : "")));
     if (!item) window.dockCalendar?.renderTools(box, calApi(), vm);
   }
 
@@ -193,6 +197,7 @@
       card.append(el("p", "text-xs text-gray-400 italic mt-1", "No check-ins or journal entry for this day yet."));
     }
     window.dockCalendar?.renderDay(card, key, calApi());
+    window.dockPlanner?.renderDay(card, key, calApi());
     box.append(card);
   }
 
