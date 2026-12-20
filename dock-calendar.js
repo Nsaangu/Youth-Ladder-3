@@ -322,10 +322,12 @@
     const evs = readAll();
     const habitItems = (vm.calendarItems || []).filter((i) => (i.kind === "bad" ? i.slips : i.days).length);
     const hasJournal = (vm.journalDates || []).length;
-    const o = { events: el("input"), habits: el("input"), journal: el("input") };
+    const o = { events: el("input"), habits: el("input"), journal: el("input"), planner: el("input") };
     for (const k of Object.keys(o)) o[k].type = "checkbox";
     o.events.checked = evs.length > 0; o.events.disabled = !evs.length;
     o.habits.disabled = !habitItems.length; o.journal.disabled = !hasJournal;
+    const plannerMs = Object.entries(window.dockPlanner?.milestonesByDay?.() || {}).flatMap(([d, l]) => l.map((m) => ({ d, ...m })));
+    o.planner.disabled = !plannerMs.length;
     const optRow = (input, text, sub) => { const l = el("label", "dc-opt"); l.append(input, el("span", "", ""), ); l.lastChild.append(el("strong", "", text), el("small", "", sub)); return l; };
 
     const status = el("p", "dc-status"); status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
@@ -337,6 +339,7 @@
         for (const it of habitItems) for (const d of (it.kind === "bad" ? it.slips : it.days)) if (d >= cutoff && shapes.length < 1500) shapes.push({ uid: `h-${it.id}-${d}@dock.youth-ladder`, kind: "day", start: d, end: addDays(d, 1), summary: it.kind === "bad" ? `⏳ Slip: ${it.name}` : `✅ ${it.name}` });
       }
       if (o.journal.checked) for (const d of vm.journalDates || []) if (d >= cutoff && shapes.length < 1500) shapes.push({ uid: `j-${d}@dock.youth-ladder`, kind: "day", start: d, end: addDays(d, 1), summary: "📓 Journal entry" });
+      if (o.planner.checked) for (const m of plannerMs) if (shapes.length < 1500) shapes.push({ uid: `p-${m.id}@dock.youth-ladder`, kind: "day", start: m.d, end: addDays(m.d, 1), summary: `🎯 ${m.plan}: ${m.title}` });
       if (!shapes.length) { status.textContent = "Choose at least one thing to export."; return; }
       download(buildIcs(shapes, "Youth Ladder (private dock)"), `youth-ladder-calendar-${vm.today}.ics`);
       status.textContent = `Saved a calendar file with ${shapes.length} item${shapes.length === 1 ? "" : "s"}. Now open it in Apple or Google Calendar (steps below).`;
@@ -360,6 +363,7 @@
       el("p", "dc-warn", "🔒 Your dock is private and encrypted. A calendar file is not. Once you save it or add it to Apple or Google Calendar, those apps can read it. Only export what you are comfortable sharing with them."),
       optRow(o.events, `My events (${evs.length})`, "Everything you added here, including community events you saved"),
       optRow(o.habits, "Habit check-ins", habitItems.length ? "Names of habits and the days you ticked (last year)" : "No habit check-ins yet"),
+      optRow(o.planner, `Planner milestones (${plannerMs.length})`, plannerMs.length ? "Milestone names and dates from your Full goal planner" : "No planner milestones yet"),
       optRow(o.journal, "Journal days", hasJournal ? "Only a 📓 marker on days you wrote. Never the words or drawings" : "No journal entries yet"),
       el("div", "dc-row", dl), status,
       (() => { const d = el("details", "dc-how"); d.append(el("summary", "", "How do I open the file in Apple or Google Calendar?"));
