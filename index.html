@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Youth Ladder Zambia</title>
+    <script>
+        // If a confirmation / sign-in link ever lands on the home page (or any other address), hand it to /welcome, which finishes it properly.
+        (function () { try {
+            var h = location.hash || "", q = location.search || "";
+            var tokens = /[#&]access_token=/.test(h) && /[#&]type=(signup|invite|magiclink|email_change|email)\b/.test(h);
+            var failed = /[#&?](error_code|error_description)=/.test(h + q);
+            var other = /[?&]token_hash=/.test(q) || /[?&]code=[\w-]{8,}/.test(q);
+            if ((tokens || failed || other) && location.pathname !== "/welcome") location.replace("/welcome" + q + h);
+        } catch (e) { /* ignore */ } })();
+    </script>
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5337706938966792"
          crossorigin="anonymous"></script>
@@ -117,6 +127,11 @@
             <input id="login-email" type="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-purple-500">
             <input id="login-password" type="password" placeholder="Your account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-purple-500">
             <button id="submit-login" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-xl transition-all">Login</button>
+            <div id="login-resend-wrap" class="hidden mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-gray-700">
+                Your email isn't confirmed yet. Open the link we emailed you, or
+                <button id="login-resend" type="button" class="underline font-semibold text-purple-700 disabled:opacity-50">send it again</button>.
+                <span id="login-resend-msg" class="block mt-1 min-h-[1.1rem]" role="status" aria-live="polite"></span>
+            </div>
         </div>
     </div>
 
@@ -141,8 +156,9 @@
                 <h2 class="text-2xl font-bold text-gray-800">Create New Account</h2>
                 <button class="close-modal text-gray-400 text-2xl">&times;</button>
             </div>
-            <input id="register-email" type="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
-            <input id="register-password" type="password" placeholder="Set your account password (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
+            <div id="register-form">
+            <input id="register-email" type="email" autocomplete="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
+            <input id="register-password" type="password" autocomplete="new-password" placeholder="Set your account password (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
             <label class="flex items-center gap-2 mb-3 text-sm text-gray-600">
                 <input type="checkbox" id="apply-for-admin-role" onchange="document.getElementById('register-id-wrap').classList.toggle('hidden', !this.checked)"> I want to apply for the moderator role
             </label>
@@ -150,11 +166,24 @@
             <div id="register-id-wrap" class="hidden mb-3">
                 <input id="register-id" type="text" placeholder="Organisation or referee we can contact" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
             </div>
-            <button id="send-verification-code" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 rounded-xl mb-3 transition-all">Send 6-digit Email Verification Code</button>
-            <div id="email-verification-field" class="hidden mb-3">
-                <input id="email-verification-code" type="text" inputmode="numeric" maxlength="6" placeholder="Enter the 6-digit code you received" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
+            <button id="create-account" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 rounded-xl transition-all">Create my account</button>
+            <p class="text-xs text-gray-500 mt-3 text-center">We'll email you a link to confirm your address. There's nothing to type in.</p>
             </div>
-            <button id="submit-register" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition-all">Verify &amp; Create Account</button>
+
+            <!-- Shown after "Create my account": the confirmation link is in the email -->
+            <div id="register-check" class="hidden text-center">
+                <div class="text-5xl mb-2" aria-hidden="true">📬</div>
+                <h3 class="text-xl font-bold text-gray-800 mb-1">Check your email</h3>
+                <p class="text-sm text-gray-600 mb-3">We sent a confirmation link to<br><strong id="register-sent-to" class="break-all"></strong></p>
+                <ol class="text-left text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 list-decimal pl-8 space-y-1">
+                    <li>Open the email from Youth Ladder (check <strong>Spam</strong> or <strong>Promotions</strong> too).</li>
+                    <li>Tap <strong>Confirm my email</strong>.</li>
+                    <li>You'll land on your welcome page, already signed in.</li>
+                </ol>
+                <p id="register-msg" class="text-sm min-h-[1.25rem] mb-2" role="status" aria-live="polite"></p>
+                <button id="register-resend" type="button" class="w-full border-2 border-teal-500 text-teal-700 font-bold py-2 rounded-xl mb-2 disabled:opacity-50">Send the email again</button>
+                <button id="register-change-email" type="button" class="text-sm text-gray-500 underline">Use a different email</button>
+            </div>
         </div>
     </div>
 
