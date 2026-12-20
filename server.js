@@ -34,6 +34,12 @@ app.get('/api/time', (req, res) => {
   res.json({ now: Date.now() });
 });
 
+// ---------- The page the confirmation email links to ----------
+app.get('/welcome', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'welcome.html'));
+});
+
 // ---------- Public Supabase config reader (URL + publishable key only, no secrets) ----------
 function readPublicSupabaseConfig() {
   let url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
