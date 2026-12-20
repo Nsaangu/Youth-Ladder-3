@@ -23,9 +23,7 @@ const friendly = (err) => /fetch|network|timeout/i.test(err?.message || "")
 const STAFF = ["moderator", "admin", "developer"];
 
 const state = { profile: null, helplines: [], published: [], pending: [], myPostIds: new Set(), myPending: [], roleApps: [], developers: [] };
-let pendingRegisterEmail = null;
-let pendingRegisterId = null;
-let pendingApplyForRole = false;
+let pendingRegisterEmail = null;          // set after sign-up, while we wait for the person to tap the link in their email
 
 const role = () => state.profile?.role || null;
 const isStaff = () => STAFF.includes(role());
@@ -525,7 +523,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   on("open-login-btn", () => { show("login-modal"); runClockCheck({ force: true }); });
-  on("open-register-btn", () => { show("register-modal"); runClockCheck({ force: true }); });
+  on("open-register-btn", () => { show("register-modal"); showRegisterStep(pendingRegisterEmail ? "check" : "form", pendingRegisterEmail); runClockCheck({ force: true }); });
   runClockCheck();                                          // check as soon as the page loads
   window.addEventListener("focus", () => runClockCheck());  // re-check when coming back to the tab (at most every 5 min)
 
@@ -535,8 +533,34 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // ----- Register: the email code is sent and checked by Supabase on the server -----
-  on("send-verification-code", async () => {
+  // ----- Register: Supabase emails a confirmation LINK. It opens /welcome, which finishes sign-up and greets the person -----
+  const WELCOME_URL = () => `${location.origin}/welcome`;
+  const PENDING_EMAIL_KEY = "ylz-pending-email";       // lets /welcome pre-fill "send me a new link"
+  const rememberEmail = (email) => { try { localStorage.setItem(PENDING_EMAIL_KEY, email); } catch { /* private mode */ } };
+  const cooldownTimers = {};
+  function startCooldown(btnId, secs, label) {
+    const b = $(btnId); if (!b) return;
+    b.dataset.label = b.dataset.label || b.textContent;
+    clearInterval(cooldownTimers[btnId]);
+    let left = secs; b.disabled = true; b.textContent = `${label} in ${left}s`;
+    cooldownTimers[btnId] = setInterval(() => {
+      left--;
+      if (left <= 0) { clearInterval(cooldownTimers[btnId]); b.disabled = false; b.textContent = b.dataset.label; }
+      else b.textContent = `${label} in ${left}s`;
+    }, 1000);
+  }
+  const emailProblem = (err) => /rate|too many|limit|seconds/i.test(err?.message || "")
+    ? "We've sent a few emails already. Please wait a few minutes and try again."
+    : friendly(err);
+  const say = (id, text, good) => { const el = $(id); if (!el) return; el.textContent = text; el.classList.toggle("text-green-700", !!good); el.classList.toggle("text-red-600", !good && !!text); };
+
+  function showRegisterStep(step, email) {                 // "form" or "check"
+    $("register-form")?.classList.toggle("hidden", step !== "form");
+    $("register-check")?.classList.toggle("hidden", step !== "check");
+    if (step === "check") { $("register-sent-to").textContent = email || ""; say("register-msg", ""); }
+  }
+
+  on("create-account", async () => {
     const email = $("register-email").value.trim().toLowerCase();
     const password = $("register-password").value;
     const reference = $("register-id")?.value.trim() || "";
@@ -544,32 +568,35 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!email || !password) return alert("Please enter your email and a password");
     if (password.length < 8) return alert("Your password must be at least 8 characters long");
     if (applying && !reference) return alert("Please fill in the reference field to apply for a role");
-    const { error } = await sb.auth.signUp({ email, password });
-    if (error) return alert("Could not send the code: " + friendly(error));
+    const btn = $("create-account"); const label = btn.textContent; btn.disabled = true; btn.textContent = "Creating your account…";
+    // A moderator application travels inside the new account, so it still works if the link is opened on another phone or browser.
+    const meta = applying ? { apply_role: true, role_reference: reference.slice(0, 200) } : {};
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: WELCOME_URL(), data: meta } });
+    btn.disabled = false; btn.textContent = label;
+    if (error) return alert("Could not create the account: " + emailProblem(error));
+    // Supabase hides whether an address is already registered: an existing confirmed account comes back with no identities.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return alert("There is already an account with that email. Please log in instead.");
+    }
+    rememberEmail(email);
+    if (data?.session) {                                   // email confirmation is switched off in Supabase: they're already in
+      hide("register-modal");
+      window.location.href = "/welcome";
+      return;
+    }
     pendingRegisterEmail = email;
-    pendingRegisterId = reference;
-    pendingApplyForRole = applying;
-    show("email-verification-field");
-    alert("We emailed a 6-digit code to " + email + ". Enter it below to finish. Check your spam folder too.");
+    showRegisterStep("check", email);
+    startCooldown("register-resend", 60, "Send again");
   });
 
-  on("submit-register", async () => {
-    if (!pendingRegisterEmail) return alert("Please request a verification code first");
-    const token = $("email-verification-code").value.trim();
-    const { data, error } = await sb.auth.verifyOtp({ email: pendingRegisterEmail, token, type: "signup" });
-    if (error) return alert("That code is wrong or has expired. Please request a new one." + await clockNote());
-    if (pendingApplyForRole && data.user) {
-      const { error: appError } = await sb.from("role_applications").insert({
-        user_id: data.user.id, target_role: "moderator", verification_id: pendingRegisterId,
-      });
-      if (appError) alert("Your account is verified, but the role application failed: " + friendly(appError));
-    }
-    const applied = pendingApplyForRole;
-    pendingRegisterEmail = null;
-    hide("register-modal");
-    window.fx?.pageFlip();
-    alert("Your email is verified and you are logged in." + (applied ? " Your role application is waiting for review." : ""));
+  on("register-resend", async () => {
+    if (!pendingRegisterEmail) return;
+    $("register-resend").disabled = true;
+    const { error } = await sb.auth.resend({ type: "signup", email: pendingRegisterEmail, options: { emailRedirectTo: WELCOME_URL() } });
+    say("register-msg", error ? emailProblem(error) : "Sent again! Check your inbox and your Spam folder.", !error);
+    startCooldown("register-resend", error ? 15 : 60, "Send again");
   });
+  on("register-change-email", () => { pendingRegisterEmail = null; showRegisterStep("form"); });
 
   // ----- Login -----
   on("submit-login", async () => {
@@ -578,12 +605,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) {
       if (/fetch|network|timeout/i.test(error.message)) return alert(friendly(error));
-      return alert((/not confirmed/i.test(error.message)
-        ? "Please verify your email first: register again to get a new code."
-        : "Wrong email or password") + await clockNote());
+      if (/not confirmed/i.test(error.message)) {
+        rememberEmail(email); show("login-resend-wrap");
+        return alert("Your email isn't confirmed yet. Please open the confirmation link we emailed you (check Spam too), or use \"send it again\" below.");
+      }
+      return alert("Wrong email or password" + await clockNote());
     }
     hide("login-modal");
     window.fx?.pageFlip();   // page-turn animation and sound
+  });
+
+  on("login-resend", async () => {
+    const email = $("login-email").value.trim().toLowerCase();
+    if (!email) return alert("Please type your email address above first.");
+    $("login-resend").disabled = true;
+    const { error } = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: WELCOME_URL() } });
+    if (!error) rememberEmail(email);
+    say("login-resend-msg", error ? emailProblem(error) : "If that address needs confirming, a new link is on its way. Check Spam too.", !error);
+    startCooldown("login-resend", error ? 15 : 60, "send it again");
   });
 
   on("submit-role-login", async () => {
@@ -647,6 +686,10 @@ document.addEventListener("DOMContentLoaded", () => {
   sb.auth.onAuthStateChange((event, session) => {
     if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) checkClock(session);   // no network calls inside this callback
     if (event === "SIGNED_IN") clearNotice("signout");
+    if (event === "SIGNED_IN" && pendingRegisterEmail) {      // they tapped the email link (maybe in another tab): this tab joins in
+      pendingRegisterEmail = null;
+      setTimeout(() => { hide("register-modal"); showRegisterStep("form"); window.fx?.pageFlip?.(); }, 0);
+    }
     if (event === "SIGNED_OUT") {
       setTimeout(async () => {
         const { data } = await sb.auth.getSession();       // only a real sign-out counts, not a message from another tab
