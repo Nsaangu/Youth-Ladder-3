@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
+    <script src="./theme.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#fdf8ec">
+    <title>Welcome · Youth Ladder Zambia</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./welcome.css">
+    <link rel="stylesheet" href="./dark-mode.css">
+</head>
+<body>
+<main class="wrap" id="main" data-state="loading">
+    <p class="brand"><span aria-hidden="true">🪜</span> Youth Ladder Zambia</p>
+
+    <!-- 1. Working on it -->
+    <section class="card" id="state-loading" aria-live="polite">
+        <div class="tape" aria-hidden="true"></div>
+        <div class="spinner" aria-hidden="true"></div>
+        <h1 class="title" tabindex="-1">Confirming your email…</h1>
+        <p class="lead">Just a moment.</p>
+        <noscript><p class="note">This page needs JavaScript to finish confirming your email. Please turn it on and reload.</p></noscript>
+    </section>
+
+    <!-- 2. One tap to confirm (only used by the "token link" email style: keeps mail scanners from using up your link) -->
+    <section class="card" id="state-tap" hidden>
+        <div class="tape" aria-hidden="true"></div>
+        <div class="big-emoji" aria-hidden="true">✅</div>
+        <h1 class="title" tabindex="-1">One last tap</h1>
+        <p class="lead">Press the button to confirm your email and step inside.</p>
+        <button class="btn primary" id="tap-confirm" type="button">Confirm my email</button>
+        <p class="note" id="tap-msg" role="status"></p>
+    </section>
+
+    <!-- 3. Success: the welcome page -->
+    <section id="state-welcome" hidden>
+        <div class="card hero">
+            <div class="tape" aria-hidden="true"></div>
+            <div class="big-emoji" aria-hidden="true">🎉</div>
+            <h1 class="title" tabindex="-1">Welcome to Youth Ladder, <span id="who">friend</span>!</h1>
+            <p class="lead">Your email is confirmed and you're signed in. This is your corner of the internet: calm, kind and yours.</p>
+            <p class="note good" id="role-note" role="status" hidden></p>
+            <a class="btn primary" id="enter" href="/">Enter Youth Ladder <span aria-hidden="true">→</span></a>
+        </div>
+
+        <div class="card first">
+            <h2 class="h2">Three good things to try first</h2>
+            <ol class="steps">
+                <li><span class="num" aria-hidden="true">1</span><div><strong>🔒 Set your private dock passcode.</strong> Open <em>My Dock</em>. Your journal, habits and calendar are locked on your own device, and only your passcode opens them. Pick one you'll remember: nobody, including us, can reset it for you.</div></li>
+                <li><span class="num" aria-hidden="true">2</span><div><strong>💬 Say hello in the Community.</strong> Share a thought, cheer someone on, or just read along.</div></li>
+                <li><span class="num" aria-hidden="true">3</span><div><strong>🌬️ Take a breath in Support.</strong> There are calm tools, a team you can message privately, and helplines for when you need more.</div></li>
+            </ol>
+        </div>
+
+        <div class="card inside">
+            <h2 class="h2">What's inside</h2>
+            <ul class="tiles">
+                <li><span aria-hidden="true">💬</span><strong>Community</strong><small>Posts, comments and events</small></li>
+                <li><span aria-hidden="true">📓</span><strong>Private dock</strong><small>Journal, habits &amp; calendar</small></li>
+                <li><span aria-hidden="true">💰</span><strong>Money manager</strong><small>Track your kwacha and goals</small></li>
+                <li><span aria-hidden="true">🎲</span><strong>Games</strong><small>Chess, checkers &amp; African classics</small></li>
+                <li><span aria-hidden="true">🤝</span><strong>Support</strong><small>Calm tools and real people</small></li>
+            </ul>
+            <a class="btn primary wide" href="/">Let's go <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="foot">Didn't make this account? You can safely ignore the email you got.</p>
+    </section>
+
+    <!-- 4. The link did not work -->
+    <section class="card" id="state-error" hidden>
+        <div class="tape" aria-hidden="true"></div>
+        <div class="big-emoji" aria-hidden="true">🍂</div>
+        <h1 class="title" tabindex="-1" id="err-title">This link didn't work</h1>
+        <p class="lead" id="err-text">The link may have expired or already been used.</p>
+        <form class="resend" id="resend-form-error" novalidate>
+            <label for="resend-email-error" class="lab">Your email address</label>
+            <input id="resend-email-error" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+            <button class="btn primary" type="submit">Send me a new link</button>
+            <p class="note" role="status" aria-live="polite"></p>
+        </form>
+        <p class="alt">Already confirmed? <a href="/">Log in</a></p>
+    </section>
+
+    <!-- 5. Opened with no link at all -->
+    <section class="card" id="state-check" hidden>
+        <div class="tape" aria-hidden="true"></div>
+        <div class="big-emoji" aria-hidden="true">📬</div>
+        <h1 class="title" tabindex="-1">Check your email</h1>
+        <p class="lead">We sent you a link to confirm your address. Open it on this phone or computer and you'll land back here.</p>
+        <ul class="tips">
+            <li>Look in <strong>Spam</strong> or <strong>Promotions</strong> too.</li>
+            <li>The link works once, so use the newest email.</li>
+        </ul>
+        <form class="resend" id="resend-form-check" novalidate>
+            <label for="resend-email-check" class="lab">Didn't get it? Send it again</label>
+            <input id="resend-email-check" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+            <button class="btn" type="submit">Send the email again</button>
+            <p class="note" role="status" aria-live="polite"></p>
+        </form>
+        <p class="alt">Already confirmed? <a href="/">Log in</a></p>
+    </section>
+</main>
+
+<script src="./vendor/supabase-js-2.121.0.js"></script>
+<script src="./config.js"></script>
+<script src="./welcome.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+/* Notification centre (🔔), update banner, toast */
+.yl-n-bell { position: relative; min-width: 44px; min-height: 44px; border: 0; background: transparent; border-radius: 12px; font-size: 1.25rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.yl-n-bell[hidden], .yl-n-badge[hidden] { display: none; }
+.yl-n-bell:focus-visible, .yl-n-btn:focus-visible, .yl-n-item:focus-visible, .yl-n-dialog:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+.yl-n-badge { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #dc2626; color: #fff; font-size: 0.7rem; font-weight: 800; line-height: 18px; text-align: center; box-sizing: border-box; border: 1.5px solid #fff; }
+.yl-n-btn { min-height: 40px; padding: 0.2rem 0.8rem; border: 1.5px solid #2b2b2b; border-radius: 999px; background: #fff; color: #2b2b2b; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; flex: none; }
+.yl-n-btn.primary { background: #ffd166; box-shadow: 1.5px 1.5px 0 #2b2b2b; }
+
+.yl-n-back { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.5); display: flex; justify-content: center; align-items: flex-start; padding: 4.5rem 0.75rem 0.75rem; }
+.yl-n-dialog { width: 100%; max-width: 30rem; max-height: calc(100vh - 6rem); overflow-y: auto; background: #fffdf6; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 18px; box-shadow: 4px 4px 0 #2b2b2b; padding: 0.9rem; }
+.yl-n-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
+.yl-n-head h2 { flex: 1; margin: 0; font-family: "Caveat", cursive; font-size: 1.7rem; line-height: 1; }
+.yl-n-bar { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0.4rem 0; }
+.yl-n-empty { margin: 1rem 0; font-size: 0.9rem; color: #57534e; }
+.yl-n-item { display: flex; gap: 0.6rem; align-items: flex-start; width: 100%; text-align: left; padding: 0.65rem; margin: 0 0 0.45rem; background: #fff; border: 1.5px solid rgba(43, 43, 43, 0.35); border-radius: 12px; font: inherit; color: inherit; cursor: pointer; min-height: 56px; box-sizing: border-box; }
+.yl-n-item.is-ann { cursor: default; background: #eef2ff; align-items: center; }
+.yl-n-item.unread { border-color: #2b2b2b; box-shadow: inset 4px 0 0 #ffd166; }
+.yl-n-ico { font-size: 1.4rem; line-height: 1.2; flex: none; }
+.yl-n-txt { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 0.88rem; }
+.yl-n-txt small, .yl-n-small { color: #6b7280; font-size: 0.74rem; }
+.yl-n-set { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.55rem 0; border-top: 1px dashed rgba(43, 43, 43, 0.25); cursor: pointer; }
+.yl-n-set input { width: 1.4rem; height: 1.4rem; flex: none; accent-color: #16a34a; margin-top: 0.15rem; }
+.yl-n-set span { display: flex; flex-direction: column; font-size: 0.88rem; }
+.yl-n-set small { color: #6b7280; font-size: 0.76rem; }
+.yl-n-safe { margin-top: 0.8rem; padding: 0.5rem 0.7rem; background: #ecfdf5; border: 1.5px solid #86efac; border-radius: 12px; font-size: 0.82rem; }
+.yl-n-safe summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.yl-n-safe p { margin: 0.3rem 0; }
+.yl-n-snap { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.35rem 0; border-top: 1px dashed rgba(43, 43, 43, 0.2); font-size: 0.78rem; }
+.yl-n-warn { color: #b91c1c; font-weight: 700; }
+
+#yl-ann-banner:empty { display: none; }
+.yl-ann { margin: 0.6rem 0.75rem 0; padding: 0.7rem 0.9rem; background: #eef2ff; border: 2px solid #2b2b2b; border-radius: 14px; box-shadow: 3px 3px 0 #2b2b2b; font-size: 0.88rem; line-height: 1.45; max-width: 42rem; margin-inline: auto; }
+.yl-ann p { margin: 0.2rem 0 0; }
+.yl-ann-t { font-size: 0.98rem; }
+.yl-ann-w { font-weight: 700; }
+.yl-ann-safe { color: #166534; font-size: 0.8rem; }
+.yl-ann-row { display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 0.5rem; }
+
+.yl-n-toast { position: fixed; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 1200; max-width: 28rem; margin-inline: auto; display: none; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; padding: 0.7rem 0.9rem; background: #2f2f2f; color: #fff; border-radius: 14px; font-size: 0.88rem; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
+.yl-n-toast.on { display: flex; animation: yl-n-in 0.2s ease-out; }
+.yl-n-toast strong { flex: 1 1 100%; }
+.yl-n-toast .yl-n-btn { margin-left: auto; background: #ffd166; }
+@keyframes yl-n-in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .yl-n-toast.on { animation: none; } }
+html.yl-android .yl-n-back { padding: 0; align-items: flex-end; }
+html.yl-android .yl-n-dialog { max-width: none; max-height: 88vh; border-radius: 28px 28px 0 0; border-bottom: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+html.yl-android .yl-ann { margin-top: 0.5rem; }
+html.yl-android .yl-n-toast { bottom: calc(var(--yl-nav, 80px) + 16px + env(safe-area-inset-bottom, 0px)); }
+
+/* moderator post alerts */
+.yl-n-mod { cursor: default; flex-wrap: wrap; }
+.yl-n-mod.is-flag { border-color: #dc2626; box-shadow: inset 4px 0 0 #dc2626; background: #fff1f2; }
+.yl-n-postbody { white-space: pre-wrap; max-height: 11rem; overflow-y: auto; padding: 0.35rem 0.5rem; margin: 0.2rem 0; background: rgba(43, 43, 43, 0.05); border-radius: 8px; }
+.yl-n-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.3rem; }
+.yl-n-btn.danger { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; }
+.yl-n-modmsg { color: #b91c1c; }

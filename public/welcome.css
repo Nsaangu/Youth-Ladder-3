@@ -1,0 +1,84 @@
+/* ============================================================
+   Youth Ladder Zambia: welcome.css
+   The page people land on after tapping the link in their confirmation email.
+   Same scrapbook feel as the site: ruled paper, taped cards, handwriting headings.
+   ============================================================ */
+:root {
+  --ink: #2b2b2b; --muted: #6b6560; --paper: #fdf8ec; --card: #fffdf6;
+  --teal: #14b8a6; --teal-dark: #0f766e; --gold: #ffd166; --purple: #7c3aed; --rose: #fb7185; --green: #166534;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.5;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, transparent 46px, rgba(239, 68, 68, 0.25) 46px, rgba(239, 68, 68, 0.25) 48px, transparent 48px),
+    repeating-linear-gradient(transparent, transparent 31px, rgba(96, 165, 250, 0.26) 31px, rgba(96, 165, 250, 0.26) 32px);
+}
+.wrap { max-width: 640px; margin: 0 auto; padding: 1.2rem 1rem 3rem 3.4rem; }
+.brand { margin: 0 0 1rem; font-weight: 800; letter-spacing: 0.02em; color: var(--ink); }
+
+/* ---------- cards ---------- */
+.card {
+  position: relative; margin: 0 0 1.4rem; padding: 1.6rem 1.3rem 1.4rem; text-align: center;
+  background: var(--card); border: 2px solid var(--ink); border-radius: 20px;
+  box-shadow: 4px 5px 0 rgba(43, 43, 43, 0.2);
+}
+.card:nth-of-type(even) { transform: rotate(-0.25deg); }
+.tape { position: absolute; top: -12px; left: 50%; width: 96px; height: 24px; transform: translateX(-50%) rotate(-2.5deg); background: rgba(255, 209, 102, 0.85); border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+.hero { background: linear-gradient(180deg, #fffdf6 0%, #effbf7 100%); }
+.big-emoji { font-size: 3rem; line-height: 1; margin-bottom: 0.3rem; }
+.title { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 2.4rem; line-height: 1.05; font-weight: 600; margin: 0.2rem 0 0.5rem; outline: none; overflow-wrap: anywhere; }
+.h2 { font-family: "Caveat", "Comic Sans MS", cursive; font-size: 1.9rem; font-weight: 600; margin: 0 0 0.8rem; }
+.lead { margin: 0 auto 1.1rem; max-width: 30rem; color: #44403c; }
+.note { margin: 0.7rem 0 0; min-height: 1.2em; font-size: 0.9rem; color: var(--muted); }
+.note.good { color: var(--green); font-weight: 700; }
+.note.bad { color: #9f1239; font-weight: 700; }
+.alt { margin: 1rem 0 0; font-size: 0.92rem; color: var(--muted); }
+.alt a, .foot a { color: var(--purple); font-weight: 700; }
+.foot { text-align: center; font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
+
+/* ---------- buttons & fields ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 48px; padding: 0.6rem 1.4rem;
+  font: inherit; font-weight: 800; font-size: 1rem; color: var(--ink); text-decoration: none; cursor: pointer;
+  background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink);
+}
+.btn.primary { background: var(--gold); }
+.btn.wide { width: 100%; margin-top: 0.8rem; }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+.resend { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; margin: 1rem auto 0; max-width: 24rem; text-align: left; }
+.resend .btn { align-self: center; }
+.lab { font-size: 0.85rem; font-weight: 700; color: #44403c; }
+input[type="email"] { width: 100%; min-height: 48px; padding: 0.55rem 0.8rem; font: inherit; border: 2px solid rgba(43, 43, 43, 0.5); border-radius: 12px; background: #fff; }
+
+/* ---------- lists ---------- */
+.first, .inside { text-align: left; }
+.first .h2, .inside .h2 { text-align: center; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; }
+.steps li { display: flex; gap: 0.8rem; align-items: flex-start; font-size: 0.95rem; }
+.num { flex: none; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; font-weight: 800; background: var(--gold); border: 2px solid var(--ink); border-radius: 50%; }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.7rem; }
+.tiles li { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.7rem 0.8rem; background: #fff; border: 1.5px dashed rgba(43, 43, 43, 0.45); border-radius: 14px; }
+.tiles li > span { font-size: 1.6rem; line-height: 1.1; }
+.tiles small { color: var(--muted); }
+.tips { text-align: left; margin: 0 auto; max-width: 24rem; padding-left: 1.2rem; color: #44403c; }
+
+/* ---------- loading ---------- */
+.spinner { width: 44px; height: 44px; margin: 0 auto 0.6rem; border: 5px solid rgba(20, 184, 166, 0.25); border-top-color: var(--teal); border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- confetti (only when motion is welcome) ---------- */
+.confetti { position: fixed; top: -2rem; z-index: 50; font-size: 1.6rem; pointer-events: none; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(360deg); opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .spinner { animation-duration: 3s; } }
+
+@media (max-width: 480px) {
+  .wrap { padding-left: 3rem; padding-right: 0.8rem; }
+  .title { font-size: 2.1rem; }
+  .card { padding: 1.5rem 1rem 1.2rem; }
+}

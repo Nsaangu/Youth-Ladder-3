@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
+    <script src="./theme.js"></script>
+    <script src="./version.js"></script>
+    <script src="./update-guard.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Youth Ladder Zambia</title>
+    <script>
+        // If a confirmation / sign-in link ever lands on the home page (or any other address), hand it to /welcome, which finishes it properly.
+        (function () { try {
+            var h = location.hash || "", q = location.search || "";
+            var tokens = /[#&]access_token=/.test(h) && /[#&]type=(signup|invite|magiclink|email_change|email)\b/.test(h);
+            var failed = /[#&?](error_code|error_description)=/.test(h + q);
+            var other = /[?&]token_hash=/.test(q) || /[?&]code=[\w-]{8,}/.test(q);
+            if ((tokens || failed || other) && location.pathname !== "/welcome") location.replace("/welcome" + q + h);
+        } catch (e) { /* ignore */ } })();
+    </script>
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5337706938966792"
+         crossorigin="anonymous"></script>
+    <link href="./vendor/font-awesome/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./custom-styles.css">
+    <link rel="stylesheet" href="./notebook.css">
+    <link rel="stylesheet" href="./finance.css">
+    <link rel="stylesheet" href="./social.css">
+    <link rel="stylesheet" href="./games.css">
+    <link rel="stylesheet" href="./support.css">
+    <link rel="stylesheet" href="./pencil.css">
+    <link rel="stylesheet" href="./dock-calendar.css">
+    <link rel="stylesheet" href="./dock-planner.css">
+    <link rel="stylesheet" href="./notify.css">
+    <link rel="stylesheet" href="./cloud-backup.css">
+    <link rel="stylesheet" href="./dock-cards.css">
+    <link rel="stylesheet" href="./tailwind.css">
+    <link rel="stylesheet" href="./dark-mode.css">
+</head>
+<body class="bg-gray-50 text-gray-700 min-h-screen scrap-paper">
+    <!-- Opens the Support tab, which lists helplines from the database (no hardcoded phone number) -->
+    <a id="crisis-help-fab" href="#" onclick="switchTab('support'); return false;" class="fixed bottom-20 md:bottom-5 right-5 z-40 bg-danger-500 text-white px-4 py-3 rounded-full card-shadow gentle-transition hover:bg-danger-600">
+        <i class="fa fa-phone mr-1"></i> 24/7 Crisis Help
+    </a>
+    <div class="mobile-bottom-nav" role="navigation" aria-label="Main navigation">
+        <button data-tab="feed" class="nav-tab-btn is-active text-center text-xs text-gray-600" onclick="switchTab('feed')">
+            <i class="fa fa-home text-lg block mb-1"></i> Community
+        </button>
+        <button data-tab="support" class="nav-tab-btn text-center text-xs text-gray-600" onclick="switchTab('support')">
+            <i class="fa fa-heart text-lg block mb-1"></i> Support
+        </button>
+        <button data-tab="dock" class="nav-tab-btn text-center text-xs text-amber-700" onclick="openDock()">
+            <i class="fa fa-book text-lg block mb-1"></i> My Dock
+        </button>
+        <button id="mod-nav-btn" data-tab="mod" class="nav-tab-btn hidden text-center text-xs text-gray-600" onclick="switchTab('mod')">
+            <i class="fa fa-shield text-lg block mb-1"></i> Mod
+        </button>
+        <button id="admin-nav-btn" data-tab="admin" class="nav-tab-btn hidden text-center text-xs text-gray-600" onclick="switchTab('admin')">
+            <i class="fa fa-cog text-lg block mb-1"></i> Admin
+        </button>
+        <button id="dev-nav-btn" data-tab="dev" class="nav-tab-btn hidden text-center text-xs text-pink-600" onclick="switchTab('dev')">
+            <i class="fa fa-code text-lg block mb-1"></i> Developer
+        </button>
+    </div>
+    <nav class="bg-white card-shadow sticky top-0 z-40">
+        <div class="max-w-full mx-auto px-4 py-3 flex justify-between items-center gap-2">
+            <h1 class="text-xl font-semibold text-calm-600">Youth Ladder Zambia</h1>
+            <div id="auth-buttons" class="flex gap-2">
+                <button id="open-login-btn" class="px-4 py-2 bg-calm-500 text-white rounded-lg gentle-transition hover:bg-calm-600">Login</button>
+                <button id="open-register-btn" class="px-4 py-2 bg-calm-50 text-calm-600 rounded-lg gentle-transition hover:bg-calm-100">Register</button>
+            </div>
+            <div id="user-menu" class="hidden flex items-center gap-2">
+                <span id="current-role" class="text-xs text-gray-500 compact-hide"></span>
+                <button id="nav-profile-btn" onclick="openProfile()" class="px-3 py-1.5 bg-yellow-50 rounded-lg text-sm font-medium">😊 Account</button>
+                <button onclick="logout()" class="px-3 py-1.5 bg-gray-100 rounded-lg text-sm">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+
+    <!-- All Modal Windows -->
+
+    <div id="dock-first-setup-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="relative bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-green-200">
+            <button type="button" class="close-modal absolute top-4 right-4 text-gray-400 text-2xl leading-none" aria-label="Close">&times;</button>
+            <div class="text-center mb-5">
+                <i class="fa fa-user-lock text-4xl text-green-600 mb-3"></i>
+                <h2 class="text-2xl font-bold text-gray-800">Set Your Private Dock Passcode</h2>
+                <p class="text-sm text-gray-500 mt-2">Everything in this dock is encrypted and saved only on this device. It cannot be recovered if you forget this passcode or clear site storage.</p>
+            </div>
+            <input id="first-dock-key-1" type="password" placeholder="Enter your custom passcode (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-green-500">
+            <input id="first-dock-key-2" type="password" placeholder="Confirm your passcode again" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-green-500">
+            <button id="confirm-first-dock-key" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition-all">Save Passcode &amp; Open Dock</button>
+        </div>
+    </div>
+
+
+    <div id="dock-unlock-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="relative bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-blue-200">
+            <button type="button" class="close-modal absolute top-4 right-4 text-gray-400 text-2xl leading-none" aria-label="Close">&times;</button>
+            <div class="text-center mb-5">
+                <i class="fa fa-unlock-alt text-4xl text-blue-600 mb-3"></i>
+                <h2 class="text-2xl font-bold text-gray-800">Unlock Your Private Dock</h2>
+                <p class="text-sm text-gray-500 mt-2">Enter your private passcode to access your personal offline data</p>
+            </div>
+            <input id="dock-unlock-key" type="password" placeholder="Enter your private dock passcode" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-blue-500">
+            <button id="unlock-dock" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all">Unlock My Private Data</button>
+        </div>
+    </div>
+
+
+    <div id="dock-warning-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="relative bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-red-200">
+            <button type="button" class="close-modal absolute top-4 right-4 text-gray-400 text-2xl leading-none" aria-label="Close">&times;</button>
+            <div class="text-center mb-5">
+                <i class="fa fa-exclamation-triangle text-4xl text-red-600 mb-3"></i>
+                <h2 class="text-2xl font-bold text-gray-800">Private Dock Notice</h2>
+                <p class="text-sm text-gray-600 mt-2 leading-relaxed">Everything in this private dock is encrypted and saved only on this device. It is never uploaded to any server. If you forget your passcode, or clear your browser storage, your private data will be permanently lost.</p>
+            </div>
+            <button id="accept-dock-warning" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-all">I Understand, Enter My Private Dock</button>
+        </div>
+    </div>
+
+
+    <div id="login-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-2xl font-bold text-gray-800">Login to Your Account</h2>
+                <button class="close-modal text-gray-400 text-2xl">&times;</button>
+            </div>
+            <input id="login-email" type="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-purple-500">
+            <input id="login-password" type="password" placeholder="Your account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-purple-500">
+            <button id="submit-login" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-xl transition-all">Login</button>
+            <div id="login-resend-wrap" class="hidden mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-gray-700">
+                Your email isn't confirmed yet. Open the link we emailed you, or
+                <button id="login-resend" type="button" class="underline font-semibold text-purple-700 disabled:opacity-50">send it again</button>.
+                <span id="login-resend-msg" class="block mt-1 min-h-[1.1rem]" role="status" aria-live="polite"></span>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="role-login-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-4 border-yellow-200">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-2xl font-bold text-gray-800">Role Verification Login</h2>
+                <button class="close-modal text-gray-400 text-2xl">&times;</button>
+            </div>
+            <p class="text-sm text-gray-500 mb-4">Verify your identity to access moderator, admin or developer features</p>
+            <input id="role-login-email" type="email" placeholder="Your registered role account email" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-yellow-500">
+            <input id="role-login-password" type="password" placeholder="Your role account password" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-4 focus:outline-none focus:border-yellow-500">
+            <button id="submit-role-login" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 rounded-xl transition-all">Verify & Unlock Role Access</button>
+        </div>
+    </div>
+
+
+    <div id="register-modal" class="fixed inset-0 bg-black/75 flex items-center justify-center z-[1000] p-4 hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-2xl font-bold text-gray-800">Create New Account</h2>
+                <button class="close-modal text-gray-400 text-2xl">&times;</button>
+            </div>
+            <div id="register-form">
+            <input id="register-email" type="email" autocomplete="email" placeholder="Your email address" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
+            <input id="register-password" type="password" autocomplete="new-password" placeholder="Set your account password (minimum 8 characters)" class="w-full border-2 border-gray-200 rounded-xl p-3 mb-3 focus:outline-none focus:border-teal-500">
+            <label class="flex items-center gap-2 mb-3 text-sm text-gray-600">
+                <input type="checkbox" id="apply-for-admin-role" onchange="document.getElementById('register-id-wrap').classList.toggle('hidden', !this.checked)"> I want to apply for the moderator role
+            </label>
+            <!-- Only shown when applying for a role. Avoid collecting national ID numbers: ask for an organisation or referee instead. -->
+            <div id="register-id-wrap" class="hidden mb-3">
+                <input id="register-id" type="text" placeholder="Organisation or referee we can contact" class="w-full border-2 border-gray-200 rounded-xl p-3 focus:outline-none focus:border-teal-500">
+            </div>
+            <button id="create-account" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 rounded-xl transition-all">Create my account</button>
+            <p class="text-xs text-gray-500 mt-3 text-center">We'll email you a link to confirm your address. There's nothing to type in.</p>
+            </div>
+
+            <!-- Shown after "Create my account": the confirmation link is in the email -->
+            <div id="register-check" class="hidden text-center">
+                <div class="text-5xl mb-2" aria-hidden="true">📬</div>
+                <h3 class="text-xl font-bold text-gray-800 mb-1">Check your email</h3>
+                <p class="text-sm text-gray-600 mb-3">We sent a confirmation link to<br><strong id="register-sent-to" class="break-all"></strong></p>
+                <ol class="text-left text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 list-decimal pl-8 space-y-1">
+                    <li>Open the email from Youth Ladder (check <strong>Spam</strong> or <strong>Promotions</strong> too).</li>
+                    <li>Tap <strong>Confirm my email</strong>.</li>
+                    <li>You'll land on your welcome page, already signed in.</li>
+                </ol>
+                <p id="register-msg" class="text-sm min-h-[1.25rem] mb-2" role="status" aria-live="polite"></p>
+                <button id="register-resend" type="button" class="w-full border-2 border-teal-500 text-teal-700 font-bold py-2 rounded-xl mb-2 disabled:opacity-50">Send the email again</button>
+                <button id="register-change-email" type="button" class="text-sm text-gray-500 underline">Use a different email</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Main Page Tabs -->
+    <main class="pb-24 pt-4 px-4 max-w-3xl mx-auto">
+        <div id="tab-feed" class="app-tab">
+            <h2 class="text-2xl font-bold text-gray-800 mb-3">Community</h2>
+            <div class="comm-subnav" role="tablist" aria-label="Community sections">
+                <button id="comm-tab-feed-btn" type="button" role="tab" aria-selected="true" class="comm-subnav-btn is-active">💬 Discussion</button>
+                <button id="comm-tab-games-btn" type="button" role="tab" aria-selected="false" class="comm-subnav-btn">🎲 Games</button>
+            </div>
+            <div id="community-feed-section">
+                <div id="sp-events" class="mb-4"></div>
+                <div id="feed-beta-top" class="space-y-4 mb-4"></div>
+                <div class="bg-white rounded-xl p-4 shadow-md mb-4">
+                    <div id="feed-topic-picker" class="hidden mb-3"></div>
+                    <textarea id="new-post-content" maxlength="2000" placeholder="Share your thoughts, experiences or questions with the Zambian youth community..." class="w-full border rounded-lg p-3 mb-3 h-24"></textarea>
+                    <button id="submit-new-post" class="bg-amber-600 text-white px-4 py-2 rounded-lg font-bold">Post to Community</button>
+                    <p class="text-xs text-gray-400 mt-2">Posts are reviewed by a moderator before they appear.</p>
+                </div>
+                <div id="my-pending-posts" class="hidden space-y-2 mb-4"></div>
+                <div id="feed-filter-bar" class="hidden mb-4"></div>
+                <div id="published-posts" class="space-y-4">
+                    <div class="bg-white rounded-xl p-4 shadow-md">
+                        <p class="text-gray-700">Welcome to Youth Ladder Zambia! This is a safe local space for young Zambians to connect, share growth tips, support each other and build better life paths together.</p>
+                        <p class="text-xs text-gray-400 mt-2">Posted by Community Admin</p>
+                    </div>
+                </div>
+            </div>
+            <div id="community-games-section" class="hidden"></div>
+        </div>
+
+
+        <div id="tab-support" class="app-tab hidden">
+            <!-- support.js builds the Support page here. The helplines list below is moved into the "Outside help" panel. -->
+            <div id="helplines-list"><p class="sp-muted">Loading helplines…</p></div>
+        </div>
+
+
+        <div id="tab-dock" class="app-tab hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Your Fully Private Offline Dock</h2>
+
+            <div data-dock-section="calendar" class="dock-section space-y-5">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-3">📅 My Calendar</h3>
+                    <div id="dock-calendar"><p class="text-sm text-gray-400 italic">Unlock your dock to see your calendar.</p></div>
+                    <div id="dock-calendar-day" class="mt-3"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-1">🗺 Full Goal Planner</h3>
+                    <p class="text-xs text-gray-500 mb-3">Big goals, like a language course or an exam. Phases on a Gantt chart, milestone checks and fireworks.</p>
+                    <div id="dock-planner"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-2">🎯 Progress to Goals</h3>
+                    <p class="text-xs text-gray-500 mb-3">Live progress toward your personal growth goals and money targets.</p>
+                    <div id="dock-goals-progress"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-3">🔥 Streaks &amp; Milestones</h3>
+                    <p class="text-xs text-gray-500 mb-3">Fireworks at 21 days, 1, 2, 3, 4, 6 and 9 months, then every year!</p>
+                    <div id="dock-streaks"></div>
+                    <div id="dock-beta-share" class="hidden mt-3"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-3">📊 Weekly Consistency</h3>
+                    <div id="dock-weekly"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="journal" class="dock-section space-y-5 hidden">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="dock-card-title">📓 Private Journal</h3>
+                        <button type="button" class="j-open-cards" data-open-cards aria-label="View old journal entries as cards">🃏 Old entries</button>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-3">Write for today, draw with Apple Pencil, and rank your day in 3 emojis. Several entries on one day are fine: tap ＋ New entry.</p>
+                    <div class="journal-datebar flex flex-wrap items-center gap-2 mb-3">
+                        <button id="journal-prev-day" type="button" class="cal-nav" aria-label="Previous day">‹</button>
+                        <input id="journal-date" type="date" class="border rounded-lg px-3 py-1.5 text-sm bg-white" aria-label="Journal entry date">
+                        <button id="journal-next-day" type="button" class="cal-nav" aria-label="Next day">›</button>
+                        <button id="journal-today-btn" type="button" class="cal-nav">Today</button>
+                        <span id="journal-entry-status" class="text-xs text-gray-500 ml-auto"></span>
+                    </div>
+                    <div id="journal-entry-tabs" class="mb-3"></div>
+                    <div id="journal-mood-picker" class="mb-3"></div>
+                    <textarea id="private-journal" placeholder="Write your personal thoughts for this day (Apple Pencil Scribble supported on iPad)..." class="w-full border rounded-lg p-3 h-40"></textarea>
+                    <div id="journal-sketch-wrap" class="mt-3">
+                        <div class="mb-2"><span class="text-xs font-semibold text-gray-600">✏️ Pencil journal <span class="font-normal text-gray-400">(Apple Pencil, mouse or finger)</span></span></div>
+                        <div id="journal-pencil"></div>
+                    </div>
+                    <button id="save-journal" class="mt-3 bg-green-600 text-white px-4 py-2 rounded-lg font-bold">Save Private Journal</button>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h3 class="dock-card-title">📖 Old Journal Entries</h3>
+                        <button type="button" class="j-open-cards" data-open-cards aria-label="View old journal entries as cards">🃏 View as cards</button>
+                    </div>
+                    <div id="journal-reader"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-2">🌤️ General Mood of the Month</h3>
+                    <div id="journal-emoji-recap"></div>
+                </div>
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="dock-card-title mb-2">🗓️ Journal Calendar</h3>
+                    <p class="text-xs text-gray-500 mb-3">Tap any highlighted day to open and edit that day's entry.</p>
+                    <div id="journal-history"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="goodHabits" class="dock-section space-y-5 hidden">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="font-bold text-lg mb-1">✅ Good Habits to Build</h3>
+                    <p class="text-xs text-gray-500 mb-3">Tick each day you do it. Your streak grows.</p>
+                    <input id="new-good-habit" type="text" placeholder="Add a new positive habit" class="w-full border rounded-lg p-3 mb-3">
+                    <button id="add-good-habit" class="bg-green-600 text-white px-4 py-2 rounded-lg font-bold mb-3">Add Habit</button>
+                    <div id="good-habits-list" class="text-gray-700"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="badHabits" class="dock-section space-y-5 hidden">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="font-bold text-lg mb-1">⏳ Bad Habits to Break</h3>
+                    <p class="text-xs text-gray-500 mb-3">Days free count up on their own. Tap "I slipped" to restart, no shame.</p>
+                    <input id="new-bad-habit" type="text" placeholder="Add a habit you want to stop" class="w-full border rounded-lg p-3 mb-3">
+                    <button id="add-bad-habit" class="bg-orange-600 text-white px-4 py-2 rounded-lg font-bold mb-3">Add Habit</button>
+                    <div id="bad-habits-list" class="text-gray-700"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="goals" class="dock-section space-y-5 hidden">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="font-bold text-lg mb-1">📚 Personal Growth Goals</h3>
+                    <p class="text-xs text-gray-500 mb-3">Update your progress as you go, or tick a goal when you have achieved it.</p>
+                    <input id="new-goal" type="text" placeholder="Add a new personal goal" class="w-full border rounded-lg p-3 mb-3">
+                    <button id="add-goal" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold mb-3">Add Goal</button>
+                    <button id="goal-to-planner" type="button" class="border-2 border-gray-800 bg-yellow-200 px-4 py-2 rounded-lg font-bold mb-3 ml-1" style="min-height:44px">🗺 Full planner mode</button>
+                    <div id="goals-list" class="text-gray-700"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="resolutions" class="dock-section space-y-5 hidden">
+                <div class="bg-white rounded-xl p-4 shadow-md">
+                    <h3 class="font-bold text-lg mb-1">🏃 Daily Resolutions</h3>
+                    <p class="text-xs text-gray-500 mb-3">Tick each day you keep it.</p>
+                    <input id="new-resolution" type="text" placeholder="Add a new daily resolution" class="w-full border rounded-lg p-3 mb-3">
+                    <button id="add-resolution" class="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold mb-3">Add Resolution</button>
+                    <div id="resolutions-list" class="text-gray-700"></div>
+                </div>
+            </div>
+
+            <div data-dock-section="money" class="dock-section space-y-5 hidden">
+                <div id="money-root"><p id="money-fallback" style="padding:1rem;line-height:1.5">Opening your money manager…<br><small>If this message stays, the Money Manager files did not load. Please check that <b>finance-core.js</b>, <b>finance-ui.js</b>, <b>finance-pages.js</b> and <b>finance.css</b> are uploaded in the same folder as <b>index.html</b>, then refresh the page.</small></p></div>
+            </div>
+        </div>
+
+
+        <div id="tab-profile" class="app-tab hidden space-y-5">
+            <div id="profile-root"></div>
+            <div id="account-ad-pref-card" class="hidden bg-white rounded-xl p-4 shadow-md"></div>
+            <div id="account-actions-card" class="hidden bg-white rounded-xl p-4 shadow-md">
+                <h3 class="dock-card-title mb-2">🔐 Account &amp; Access</h3>
+                <p class="text-xs text-gray-500 mb-3">Manage your community role access, sign out, or permanently delete your account.</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openRoleLogin()" class="px-3 py-2 bg-yellow-100 rounded-lg text-sm font-semibold">Role Login</button>
+                    <button type="button" onclick="logout()" class="px-3 py-2 bg-gray-100 rounded-lg text-sm font-semibold">Logout</button>
+                    <button type="button" onclick="deleteMyAccount()" class="px-3 py-2 bg-red-50 text-red-600 rounded-lg text-sm font-semibold ml-auto">Delete Account</button>
+                </div>
+            </div>
+        </div>
+
+
+        <div id="tab-mod" class="app-tab hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Moderator Control Panel</h2>
+            <div class="bg-white rounded-xl p-4 shadow-md space-y-4">
+                <div class="p-4 bg-yellow-50 rounded-lg">
+                    <h3 class="font-bold text-yellow-800">Posts waiting for review</h3>
+                <p class="text-xs text-gray-600 mt-1">New posts now go live straight away and you get a 🔔 alert with the full text of each one (use <b>Remove post</b> there if something does not belong). Only posts from before this change, or sent while the update is not installed, wait here.</p>
+                    <div id="mod-pending-posts" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-yellow-50 rounded-lg">
+                    <h3 class="font-bold text-yellow-800">Pending Comments for Review</h3>
+                    <div id="mod-pending-comments" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-red-50 rounded-lg">
+                    <h3 class="font-bold text-red-800">Reported Content Management</h3>
+                    <p class="text-sm text-gray-600 mt-2">Process user reports of harmful or inappropriate content in the community.</p>
+                </div>
+            </div>
+        </div>
+
+
+        <div id="tab-admin" class="app-tab hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Administrator Dashboard</h2>
+            <div class="bg-white rounded-xl p-4 shadow-md space-y-4">
+                <div class="p-4 bg-purple-50 rounded-lg">
+                    <h3 class="font-bold text-purple-800">Accounts</h3>
+                    <div id="admin-pending-accounts" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-blue-50 rounded-lg">
+                    <h3 class="font-bold text-blue-800">Full User Management</h3>
+                    <p class="text-sm text-gray-600 mt-2">Search by email to remove a user together with their posts and details.</p>
+                    <div class="flex gap-2 mt-3">
+                        <input id="user-search-input" type="text" placeholder="Search email (3+ letters)" class="flex-1 border rounded-lg p-3">
+                        <button onclick="searchUsers()" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold">Search</button>
+                    </div>
+                    <div id="user-search-results" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-gray-50 rounded-lg">
+                    <h3 class="font-bold text-gray-800">Full Platform Audit Log</h3>
+                    <p class="text-sm text-gray-600 mt-2">Check all moderation and admin operation history for full platform transparency.</p>
+                </div>
+            </div>
+        </div>
+
+
+        <div id="tab-dev" class="app-tab hidden">
+            <h2 class="text-2xl font-bold text-pink-700 mb-4">Developer Control Panel</h2>
+            <div id="dev-announce-root" class="bg-white rounded-xl p-0 shadow-md mb-4"></div>
+            <div id="dev-momo-root" class="bg-white rounded-xl p-0 shadow-md mb-4"></div>
+            <div id="social-controls"></div>
+            <div class="bg-white rounded-xl p-4 shadow-md space-y-5">
+                <div class="p-4 bg-pink-50 rounded-lg">
+                    <h3 class="font-bold text-pink-800">Manage Public Helplines</h3>
+                    <div class="mt-3 space-y-3">
+                        <input id="new-helpline-name" type="text" placeholder="Helpline name e.g. Zambia Mental Health Line" class="w-full border rounded-lg p-3">
+                        <input id="new-helpline-number" type="text" placeholder="Helpline phone number" class="w-full border rounded-lg p-3">
+                        <button id="add-new-helpline" class="bg-pink-600 text-white px-4 py-2 rounded-lg font-bold">Add New Helpline</button>
+                    </div>
+                </div>
+                <div class="p-4 bg-purple-50 rounded-lg">
+                    <h3 class="font-bold text-purple-800">Add a Developer</h3>
+                    <p class="text-sm text-gray-600 mt-2">The person must register and verify their email first. Only the head developer can do this.</p>
+                    <div class="mt-3 space-y-3">
+                        <input id="new-dev-email" type="email" placeholder="Email of a registered user" class="w-full border rounded-lg p-3">
+                        <button id="create-new-dev-account" class="bg-purple-600 text-white px-4 py-2 rounded-lg font-bold">Give Developer Access</button>
+                    </div>
+                </div>
+                <div class="p-4 bg-red-50 rounded-lg">
+                    <h3 class="font-bold text-red-800">Manage Developer Profiles</h3>
+                    <div id="dev-accounts-list" class="mt-3 space-y-3"></div>
+                </div>
+                <div class="p-4 bg-yellow-50 rounded-lg">
+                    <h3 class="font-bold text-yellow-800">Pending Admin/Moderator Applications</h3>
+                    <div id="dev-pending-role-applications" class="mt-3 space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+
+    <!-- Supabase client (must load before app-logic.js) -->
+    <script src="./vendor/supabase-js-2.121.0.js"></script>
+    <script src="./config.js"></script>
+    <script src="./fx.js"></script>
+    <script src="./dock-visuals.js"></script>
+    <script src="./vendor/perfect-freehand.js"></script>
+    <script src="./dock-pencil.js"></script>
+    <script src="./dock-calendar.js"></script>
+    <script src="./dock-planner.js"></script>
+    <script src="./notify.js"></script>
+    <script src="./vendor/bip39-english.js"></script>
+    <script src="./backup-crypto.js"></script>
+    <script src="./cloud-backup.js"></script>
+    <script src="./dock-cards.js"></script>
+    <script src="./dock.js"></script>
+    <script src="./momo-fees.js"></script>
+    <script src="./finance-core.js"></script>
+    <script src="./finance-ui.js"></script>
+    <script src="./finance-pages.js"></script>
+    <script src="./app-logic.js"></script>
+    <script src="./social.js"></script>
+    <script src="./breath-feel.js"></script>
+    <script src="./support.js"></script>
+    <script src="./games-engine.js"></script>
+    <script src="./games-classic.js"></script>
+    <script src="./games-sound.js"></script>
+    <script src="./games-ui.js"></script>
+    <script src="./floatbar.js"></script>
+</body>
+</html>

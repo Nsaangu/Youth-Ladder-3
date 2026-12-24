@@ -1,0 +1,54 @@
+/* Encrypted cloud backup screens */
+.ylcb-back { position: fixed; inset: 0; z-index: 1300; background: rgba(0, 0, 0, 0.55); display: flex; justify-content: center; align-items: flex-start; padding: 3.5rem 0.75rem 0.75rem; overflow-y: auto; }
+.ylcb-dialog { width: 100%; max-width: 34rem; max-height: calc(100vh - 5rem); overflow-y: auto; background: #fffdf6; color: #2b2b2b; border: 2px solid #2b2b2b; border-radius: 18px; box-shadow: 4px 4px 0 #2b2b2b; padding: 1rem; box-sizing: border-box; }
+.ylcb-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.ylcb-h { flex: 1; margin: 0; font-family: "Caveat", cursive; font-size: 1.7rem; line-height: 1.05; }
+.ylcb-x { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 50%; font-size: 1.1rem; cursor: pointer; color: inherit; }
+.ylcb-p { margin: 0.45rem 0; font-size: 0.9rem; line-height: 1.5; }
+.ylcb-line { font-weight: 700; }
+.ylcb-warn { color: #b91c1c; font-weight: 700; }
+.ylcb-list { margin: 0.4rem 0 0.4rem 1.1rem; padding: 0; font-size: 0.88rem; line-height: 1.5; }
+.ylcb-list li { margin: 0.35rem 0; }
+.ylcb-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.7rem 0 0.2rem; }
+.ylcb-actions { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.7rem 0; }
+.ylcb-btn { min-height: 44px; padding: 0.35rem 1rem; border: 1.5px solid #2b2b2b; border-radius: 999px; background: #fff; color: #2b2b2b; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.ylcb-btn.primary { background: #ffd166; box-shadow: 2px 3px 0 #2b2b2b; }
+.ylcb-btn.big { min-height: 52px; font-size: 0.95rem; }
+.ylcb-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.ylcb-btn:disabled { opacity: 0.5; }
+.ylcb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; margin: 0.6rem 0; }
+@media (min-width: 30rem) { .ylcb-grid { grid-template-columns: repeat(3, 1fr); } }
+.ylcb-cell { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.5rem; background: #fff; border: 1.5px solid rgba(43, 43, 43, 0.4); border-radius: 10px; min-height: 44px; }
+.ylcb-cell.is-ok { border-color: #16a34a; }
+.ylcb-cell.is-bad { border-color: #dc2626; background: #fff1f2; }
+.ylcb-num { flex: none; width: 1.5rem; text-align: right; font-size: 0.74rem; color: #6b7280; }
+.ylcb-w { font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; }
+.ylcb-word { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; font: inherit; font-size: 16px; color: inherit; outline: none; }
+.ylcb-cell:focus-within { box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.4); }
+.ylcb-veil { padding: 0.8rem; text-align: center; background: rgba(43, 43, 43, 0.06); border-radius: 12px; }
+.ylcb-box { margin: 0.6rem 0; padding: 0.6rem 0.8rem; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 12px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.ylcb-status { min-height: 1.2em; margin: 0.4rem 0; font-size: 0.85rem; color: #1d4ed8; }
+.ylcb-details { margin-top: 0.7rem; padding: 0.2rem 0.7rem 0.5rem; border: 1.5px dashed rgba(43, 43, 43, 0.35); border-radius: 12px; font-size: 0.88rem; }
+.ylcb-details summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.ylcb-opt { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.7rem; margin: 0.5rem 0; background: #fff; border: 1.5px solid rgba(43, 43, 43, 0.4); border-radius: 12px; cursor: pointer; }
+.ylcb-opt input { width: 1.3rem; height: 1.3rem; margin-top: 0.15rem; flex: none; }
+.ylcb-opt span { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.88rem; }
+.ylcb-opt small { color: #57534e; font-size: 0.8rem; line-height: 1.4; }
+.ylcb-file { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.7rem 0; font-weight: 700; font-size: 0.88rem; }
+.ylcb-file input { font-size: 0.9rem; }
+.ylcb-btn:focus-visible, .ylcb-x:focus-visible, .ylcb-details summary:focus-visible, .ylcb-dialog:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+html.yl-android .ylcb-back { padding: 0; align-items: flex-end; }
+html.yl-android .ylcb-dialog { max-width: none; max-height: 92vh; border-radius: 28px 28px 0 0; border-bottom: 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+.ylcb-sub { color: #57534e; font-size: 0.82rem; margin-top: 0; }
+.ylcb-lab { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.6rem 0; font-size: 0.85rem; font-weight: 700; }
+.ylcb-text { min-height: 44px; padding: 0.4rem 0.7rem; border: 1.5px solid rgba(43, 43, 43, 0.45); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 16px; font-weight: 400; }
+.ylcb-h3 { margin: 0.6rem 0 0.2rem; font-size: 0.95rem; }
+.ylcb-tabs { display: flex; gap: 0.4rem; margin: 0.6rem 0; flex-wrap: wrap; }
+.ylcb-tab { min-height: 44px; padding: 0.3rem 0.9rem; border: 1.5px solid #2b2b2b; border-radius: 999px; background: #fff; color: #2b2b2b; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.ylcb-tab.is-on { background: #ffd166; box-shadow: 1.5px 2px 0 #2b2b2b; }
+.ylcb-pieces { display: flex; flex-direction: column; gap: 0.7rem; margin: 0.6rem 0; }
+.ylcb-piece { padding: 0.6rem 0.7rem; background: #fff; border: 1.5px solid rgba(43, 43, 43, 0.45); border-radius: 14px; }
+.ylcb-piece .ylcb-h3 { margin-top: 0; }
+.ylcb-check { display: flex; gap: 0.6rem; align-items: center; min-height: 44px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.ylcb-check input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: #16a34a; }
+.ylcb-tab:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
