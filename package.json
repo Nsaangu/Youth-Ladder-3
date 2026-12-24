@@ -5,7 +5,9 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node -e \"console.log('Static site ready')\"",
-    "lint": "node -c server.js && node -c app-logic.js && node -c config.js && node -c dock.js && node -c dock-visuals.js && node -c finance-core.js && node -c finance-ui.js && node -c finance-pages.js && node -c floatbar.js && node -c fx.js && node -c social.js && node -c games-engine.js && node -c games-classic.js && node -c games-sound.js && node -c games-ui.js && node -c support.js && node -c welcome.js && node -c dock-pencil.js && node -c dock-calendar.js && node -c dock-planner.js && node -c dock-cards.js && node -c api/index.js && node -c tailwind-config.js"
+    "lint": "node tools/lint.js",
+    "build:css": "npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i tools/tailwind.input.css -o public/tailwind.css --minify",
+    "build:dark": "python3 tools/make-dark-css.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2",

@@ -7,10 +7,56 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
+// Only the folder "public" is ever served to browsers. server.js, the SQL files, notes and tools live outside it.
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// ---------- Security headers (the same set is in vercel.json for the static files) ----------
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  // Always enforced: no plug-ins, no <base> tricks, no framing of the site by other sites, forms only post to us.
+  'Content-Security-Policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+  // Watch-only (nothing is blocked): the browser console lists anything outside this allow-list. See SECURITY.md.
+  'Content-Security-Policy-Report-Only': "default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net; frame-src https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net; media-src 'self' data: blob:; worker-src 'self' blob:",
+};
+app.use((req, res, next) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
+
 app.use(express.json({ limit: '128kb' }));
 
+// ---------- Simple rate limit (per person when logged in, otherwise per address) ----------
+const rateBuckets = new Map(); // key -> { n, reset }
+function rateLimit(max, windowMs, name) {
+  return (req, res, next) => {
+    const who = String(req.headers.authorization || '').slice(-24) || req.ip || 'anon';
+    const key = `${name}:${who}`;
+    const now = Date.now();
+    let b = rateBuckets.get(key);
+    if (!b || b.reset < now) { b = { n: 0, reset: now + windowMs }; rateBuckets.set(key, b); }
+    if (++b.n > max) {
+      res.set('Retry-After', String(Math.ceil((b.reset - now) / 1000)));
+      return res.status(429).json({ error: 'Too many requests. Please slow down for a moment.' });
+    }
+    next();
+  };
+}
+setInterval(() => { const now = Date.now(); for (const [k, b] of rateBuckets) if (b.reset < now) rateBuckets.delete(k); }, 60000).unref();
+app.use('/api', rateLimit(240, 60000, 'api'));                        // everything: 240 calls a minute
+app.use('/api/games/create', rateLimit(6, 60000, 'create'));           // making tables
+app.use('/api/games/:id/join', rateLimit(30, 60000, 'join'));
+app.use('/api/games/stream', rateLimit(20, 60000, 'stream'));
+
 // ---------- CORS for the Android app (it loads its pages from https://localhost and calls this server) ----------
-const APP_ORIGINS = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
+const APP_ORIGINS = new Set(['https://localhost', 'capacitor://localhost']);
 app.use('/api', (req, res, next) => {
   const origin = req.headers.origin;
   if (origin && APP_ORIGINS.has(origin)) {
@@ -24,25 +70,6 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-app.use((req, res, next) => {
-  const blocked = [
-    '/server.js',
-    '/package.json',
-    '/package-lock.json',
-    '/delete-user.sql',
-    '/forum-beta.sql',
-    '/forum-hype.sql',
-    '/post-delete.sql',
-    '/forum-games.sql',
-    '/forum-ads.sql',
-    '/support-page.sql',
-  ];
-  if (blocked.includes(req.path)) {
-    return res.status(404).send('Not found');
-  }
-  next();
-});
-
 // ---------- Server clock (lets the browser detect a wrong computer clock BEFORE login) ----------
 app.get('/api/time', (req, res) => {
   res.set('Cache-Control', 'no-store, max-age=0');
@@ -52,7 +79,7 @@ app.get('/api/time', (req, res) => {
 // ---------- The page the confirmation email links to ----------
 app.get('/welcome', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'welcome.html'));
+  res.sendFile(path.join(PUBLIC_DIR, 'welcome.html'));
 });
 
 // ---------- Public Supabase config reader (URL + publishable key only, no secrets) ----------
@@ -61,7 +88,7 @@ function readPublicSupabaseConfig() {
   let anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
   if (!url || !anonKey) {
     try {
-      const cfg = fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8');
+      const cfg = fs.readFileSync(path.join(PUBLIC_DIR, 'config.js'), 'utf8');
       const u = cfg.match(/SUPABASE_URL\s*:\s*["']([^"']+)["']/);
       const k = cfg.match(/SUPABASE_ANON_KEY\s*:\s*["']([^"']+)["']/);
       if (!url && u) url = u[1];
@@ -163,7 +190,7 @@ function readEnvAdsenseDefaults() {
   let slotId = process.env.ADSENSE_GAME_SLOT_ID || '';
   if (!clientId || !slotId) {
     try {
-      const cfg = fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8');
+      const cfg = fs.readFileSync(path.join(PUBLIC_DIR, 'config.js'), 'utf8');
       const c = cfg.match(/ADSENSE_CLIENT_ID\s*:\s*["']([^"']*)["']/);
       const s = cfg.match(/ADSENSE_GAME_SLOT_ID\s*:\s*["']([^"']*)["']/);
       if (!clientId && c) clientId = c[1];
@@ -237,6 +264,14 @@ function cleanupStaleRooms() {
   if (changed) savePersistedGames();
 }
 
+// Players are shown to each other only by a one-way code, never by their real account id.
+const PID_SECRET = process.env.GAME_ID_SECRET || crypto.createHash('sha256').update('ylz-game-ids|' + (process.env.SUPABASE_ANON_KEY || 'dev')).digest('hex');
+const pid = (uid) => (uid ? crypto.createHmac('sha256', PID_SECRET).update(String(uid)).digest('hex').slice(0, 20) : null);
+function pub(room) {
+  if (!room) return room;
+  return { ...room, player1_id: pid(room.player1_id), player2_id: pid(room.player2_id) };
+}
+
 function activeRoomsList() {
   cleanupStaleRooms();
   const live = gameStore.rooms.filter((r) => r.status === 'waiting' || r.status === 'active');
@@ -245,7 +280,7 @@ function activeRoomsList() {
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
     .slice(0, 3);
   return {
-    rooms: [...live, ...recentDone].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)),
+    rooms: [...live, ...recentDone].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).map(pub),
     activeCount: live.length,
   };
 }
@@ -278,7 +313,7 @@ function broadcastRoomState(room) {
   const viewers = countRoomViewers(room.id);
   for (const c of sseClients) {
     if (Number(c.roomId) === Number(room.id)) {
-      sendSse(c.res, 'room', { room, viewers });
+      sendSse(c.res, 'room', { room: pub(room), viewers });
     }
   }
   broadcastLobbyUpdate();
@@ -304,13 +339,67 @@ function issueStreamTicket(uid) {
 
 const hypeThrottle = new Map(); // `${uid}:${roomId}` -> timestamp
 
+// ---------- Notifications inbox (game replies and cheers) ----------
+// Short-lived on purpose: it follows the lifetime of the game tables themselves.
+// Announcements from the head developer are NOT stored here: they live in Supabase (forum-notifications.sql).
+const NOTIF_FILE = '/tmp/ylz-notifications.json';
+const NOTIF_TTL = 48 * 60 * 60 * 1000;
+const NOTIF_MAX_PER_USER = 60;
+const notifStore = (() => {
+  const raw = readJsonFile(NOTIF_FILE, {});
+  return { last: Number(raw.last) || 0, byUser: raw.byUser && typeof raw.byUser === 'object' ? raw.byUser : {} };
+})();
+let notifSaveTimer = null;
+function saveNotifs() {
+  if (notifSaveTimer) return;
+  notifSaveTimer = setTimeout(() => { notifSaveTimer = null; writeJsonFile(NOTIF_FILE, notifStore); }, 400);
+}
+// ids are millisecond clocks that only go up, so they stay in order even if the server restarts
+function nextNotifId() { notifStore.last = Math.max(notifStore.last + 1, Date.now()); return notifStore.last; }
+const gameLabel = (k) => (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'game');
+
+// n = { key, type, room, merge: 'replace' | 'count', text: (count) => ({ title, body }) }
+function notifyUser(uid, n) {
+  if (!uid) return;
+  const now = Date.now();
+  const list = (notifStore.byUser[uid] || []).filter((x) => now - x.ts < NOTIF_TTL);
+  let count = 1;
+  const i = n.key ? list.findIndex((x) => x.key === n.key) : -1;
+  if (i >= 0) { if (n.merge === 'count') count = (list[i].count || 1) + 1; list.splice(i, 1); }
+  const t = n.text(count);
+  list.push({
+    id: nextNotifId(), key: n.key || null, type: n.type, count,
+    title: String(t.title).slice(0, 90), body: String(t.body || '').slice(0, 160),
+    room_id: n.room ? Number(n.room.id) : null, game_key: n.room ? n.room.game_key : null, ts: now,
+  });
+  notifStore.byUser[uid] = list.slice(-NOTIF_MAX_PER_USER);
+  saveNotifs();
+}
+function clearNotifKey(uid, key) {
+  const list = notifStore.byUser[uid];
+  if (!list) return;
+  const next = list.filter((x) => x.key !== key);
+  if (next.length !== list.length) { notifStore.byUser[uid] = next; saveNotifs(); }
+}
+const otherPlayer = (room, uid) => (room.player1_id === uid ? room.player2_id : room.player1_id);
+
+app.get('/api/notifications', async (req, res) => {
+  const auth = await verifyBearerUser(req);
+  if (!auth) return res.status(401).json({ error: 'Please log in first.' });
+  res.set('Cache-Control', 'no-store');
+  const after = Number(req.query.after) || 0;
+  const now = Date.now();
+  const items = (notifStore.byUser[auth.uid] || []).filter((x) => now - x.ts < NOTIF_TTL && x.id > after);
+  res.json({ items, serverTime: now });
+});
+
 // ---------- Games API Routes ----------
 app.get('/api/games', async (req, res) => {
   const auth = await verifyBearerUser(req);
   if (!auth) return res.status(401).json({ error: 'Please log in first.' });
   const snap = activeRoomsList();
   const streamTicket = issueStreamTicket(auth.uid);
-  res.json({ ...snap, streamTicket });
+  res.json({ ...snap, streamTicket, me: pid(auth.uid) });
 });
 
 app.get('/api/games/stream', (req, res) => {
@@ -320,6 +409,10 @@ app.get('/api/games/stream', (req, res) => {
     return res.status(401).end('Unauthorized');
   }
   const roomId = req.query.roomId ? Number(req.query.roomId) : null;
+
+  let mine = 0;
+  for (const c of sseClients) if (c.uid === info.uid) mine++;
+  if (mine >= 4) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'Too many open game windows.' })); }
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -333,7 +426,7 @@ app.get('/api/games/stream', (req, res) => {
   sendSse(res, 'lobby', activeRoomsList());
   if (client.roomId) {
     const room = gameStore.rooms.find((r) => Number(r.id) === client.roomId);
-    if (room) sendSse(res, 'room', { room, viewers: countRoomViewers(client.roomId) });
+    if (room) sendSse(res, 'room', { room: pub(room), viewers: countRoomViewers(client.roomId) });
     for (const c of sseClients) {
       if (Number(c.roomId) === client.roomId) {
         sendSse(c.res, 'viewers', { roomId: client.roomId, viewers: countRoomViewers(client.roomId) });
@@ -372,6 +465,8 @@ app.post('/api/games/create', async (req, res) => {
   const liveRooms = gameStore.rooms.filter((r) => r.status === 'waiting' || r.status === 'active');
   const activeCount = liveRooms.length;
   const gameCount = liveRooms.filter((r) => r.game_key === gameKey).length;
+  const myTables = liveRooms.filter((r) => r.player1_id === auth.uid || r.player2_id === auth.uid).length;
+  if (myTables >= 2) return res.status(400).json({ error: 'You already have 2 games open. Finish or leave one first.' });
   if (gameCount >= MAX_GAME_INSTANCES) {
     return res.json({ ok: false, reason: 'max_instances', game_key: gameKey, game_count: gameCount, active_count: activeCount });
   }
@@ -400,7 +495,7 @@ app.post('/api/games/create', async (req, res) => {
   savePersistedGames();
   broadcastLobbyUpdate();
 
-  res.json({ ok: true, active_count: activeCount + 1, room });
+  res.json({ ok: true, active_count: activeCount + 1, room: pub(room) });
 });
 
 app.post('/api/games/:id/join', async (req, res) => {
@@ -411,7 +506,7 @@ app.post('/api/games/:id/join', async (req, res) => {
   if (!room) return res.json({ ok: false, reason: 'not_found' });
 
   if (room.player1_id === auth.uid || room.player2_id === auth.uid) {
-    return res.json({ ok: true, room });
+    return res.json({ ok: true, room: pub(room) });
   }
   if (room.status !== 'waiting' || room.player2_id) {
     return res.json({ ok: false, reason: 'already_full' });
@@ -424,8 +519,12 @@ app.post('/api/games/:id/join', async (req, res) => {
   room.updated_at = new Date().toISOString();
   savePersistedGames();
   broadcastRoomState(room);
+  notifyUser(room.player1_id, {
+    key: `join:${room.id}`, type: 'game_join', room, merge: 'replace',
+    text: () => ({ title: `🎲 Someone joined your ${gameLabel(room.game_key)} table`, body: `${room.player2_emoji || 'A player'} is ready. The game has started and you move first.` }),
+  });
 
-  res.json({ ok: true, room });
+  res.json({ ok: true, room: pub(room) });
 });
 
 app.post('/api/games/:id/move', async (req, res) => {
@@ -434,14 +533,14 @@ app.post('/api/games/:id/move', async (req, res) => {
   const roomId = Number(req.params.id);
   const room = gameStore.rooms.find((r) => Number(r.id) === roomId);
   if (!room) return res.json({ ok: false, reason: 'not_found' });
-  if (room.status !== 'active') return res.json({ ok: false, reason: 'not_active', room });
+  if (room.status !== 'active') return res.json({ ok: false, reason: 'not_active', room: pub(room) });
 
   const isTurnOwner = (room.turn === 1 && room.player1_id === auth.uid) || (room.turn === 2 && room.player2_id === auth.uid);
-  if (!isTurnOwner) return res.json({ ok: false, reason: 'not_your_turn', room });
+  if (!isTurnOwner) return res.json({ ok: false, reason: 'not_your_turn', room: pub(room) });
 
   const expectedMove = Number(req.body?.expected_move);
   if (room.move_count !== expectedMove) {
-    return res.json({ ok: false, reason: 'stale_move', room });
+    return res.json({ ok: false, reason: 'stale_move', room: pub(room) });
   }
 
   const nextTurn = Number(req.body?.next_turn);
@@ -465,7 +564,27 @@ app.post('/api/games/:id/move', async (req, res) => {
   savePersistedGames();
   broadcastRoomState(room);
 
-  res.json({ ok: true, room });
+  const opp = otherPlayer(room, auth.uid);
+  if (opp) {
+    clearNotifKey(opp, `turn:${room.id}`);
+    if (winner === null) {
+      notifyUser(opp, {
+        key: `turn:${room.id}`, type: 'game_turn', room, merge: 'replace',
+        text: () => ({ title: `🎲 Your turn in ${gameLabel(room.game_key)}`, body: lastMove ? `Their move: ${lastMove}` : 'Your opponent has played.' }),
+      });
+    } else {
+      const oppSeat = room.player1_id === opp ? 1 : 2;
+      notifyUser(opp, {
+        key: `over:${room.id}`, type: 'game_over', room, merge: 'replace',
+        text: () => ({
+          title: winner === 0 ? `🤝 ${gameLabel(room.game_key)}: it's a draw` : winner === oppSeat ? `🏆 You won at ${gameLabel(room.game_key)}!` : `🎲 ${gameLabel(room.game_key)} is over`,
+          body: winner === 0 ? 'Well played, both of you.' : winner === oppSeat ? 'Well played!' : 'Your opponent won this one. Ask for a rematch!',
+        }),
+      });
+    }
+  }
+
+  res.json({ ok: true, room: pub(room) });
 });
 
 app.post('/api/games/:id/leave', async (req, res) => {
@@ -493,7 +612,18 @@ app.post('/api/games/:id/leave', async (req, res) => {
   savePersistedGames();
   broadcastRoomState(room);
 
-  res.json({ ok: true, room });
+  if (room.status === 'finished' && room.winner) {
+    const opp = otherPlayer(room, auth.uid);
+    if (opp) {
+      clearNotifKey(opp, `turn:${room.id}`);
+      notifyUser(opp, {
+        key: `over:${room.id}`, type: 'game_over', room, merge: 'replace',
+        text: () => ({ title: `🏆 You won at ${gameLabel(room.game_key)}!`, body: 'Your opponent resigned.' }),
+      });
+    }
+  }
+
+  res.json({ ok: true, room: pub(room) });
 });
 
 app.post('/api/games/:id/hype', async (req, res) => {
@@ -517,6 +647,16 @@ app.post('/api/games/:id/hype', async (req, res) => {
   else room.hype_count += 1;
   room.updated_at = new Date().toISOString();
   savePersistedGames();
+
+  for (const pid of [room.player1_id, room.player2_id]) {
+    if (!pid) continue;
+    notifyUser(pid, {
+      key: `cheer:${room.id}:${kind}`, type: kind === 'encourage' ? 'game_encourage' : 'game_hype', room, merge: 'count',
+      text: (n) => (kind === 'encourage'
+        ? { title: n > 1 ? `🌸 ${n} people sent you encouragement` : '🌸 Someone sent you encouragement', body: `Anonymous, during your ${gameLabel(room.game_key)} game.` }
+        : { title: n > 1 ? `🙌 ${n} people hyped you up` : '🙌 Someone hyped you up', body: `Anonymous, during your ${gameLabel(room.game_key)} game.` }),
+    });
+  }
 
   broadcastRoomHype(roomId, {
     kind,
@@ -593,6 +733,8 @@ const SQL_EXPORT_FILES = [
   'forum-games.sql',
   'forum-ads.sql',
   'support-page.sql',
+  'forum-notifications.sql',
+  'forum-mod-alerts.sql',
 ];
 const SQL_EXPORT_SET = new Set(SQL_EXPORT_FILES);
 
@@ -649,10 +791,17 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API route not found' });
 });
 
-app.use(express.static(__dirname));
+// Pages and scripts are always re-checked, so an update can never leave a mix of old and new files on a device
+app.use(express.static(PUBLIC_DIR, {
+  dotfiles: 'ignore',
+  index: false,
+  setHeaders(res, filePath) {
+    if (/\.(html|js|css)$/i.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 app.use((req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
 
 app.use((err, req, res, _next) => {
