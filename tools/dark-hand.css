@@ -1,0 +1,109 @@
+/* Hand-made parts of the dark theme: the black-page notepad.
+   Appended after the generated rules by tools/make-dark-css.py (edit THIS file, not dark-mode.css). */
+
+/* ---------- palette: chalk and gel pens on black paper ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  scrollbar-color: #3a3a42 #0e0e11;
+  --paper: #0b0b0d; --paper-2: #17171b; --ink: #f3efe4; --ink-soft: rgba(243, 239, 228, 0.6);
+  --pink: #ff8fc2; --teal: #3fe0d0; --sun: #ffd95e; --line: rgba(140, 175, 255, 0.15);
+  --ink-edge: rgba(243, 239, 228, 0.5);
+  /* welcome page */
+  --muted: #aaa69b; --card: #17171b; --gold: #ffd95e; --teal-dark: #5eead4; --green: #86efac; --purple: #b89bff; --rose: #ff8aa0;
+  /* support page: calm twilight pastels */
+  --sp-ink: #e6e1fb; --sp-line: rgba(190, 180, 240, 0.5); --sp-soft: rgba(190, 180, 240, 0.2);
+  --sp-sage: #16261c; --sp-mint: #12292a; --sp-sky: #13202f; --sp-lavender: #1f1933; --sp-peach: #2b1c17; --sp-butter: #2a2513; --sp-rose: #2c1821;
+  --sp-card: rgba(24, 22, 34, 0.9); --sp-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- the page: black sketchbook paper with a chalky tooth, silver ruled lines and a coral margin ---------- */
+html[data-theme="dark"] body,
+html[data-theme="dark"] body.scrap-paper {
+  background-color: #0b0b0d;
+  background-image:
+    linear-gradient(90deg, transparent 31px, rgba(255, 107, 107, 0.34) 31px, rgba(255, 107, 107, 0.34) 33px, transparent 33px),
+    repeating-linear-gradient(transparent, transparent 31px, var(--line) 31px, var(--line) 32px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 130% 55% at 50% -8%, rgba(255, 255, 255, 0.06), transparent 62%);
+  color: var(--ink);
+}
+html[data-theme="dark"] ::selection { background: rgba(255, 217, 94, 0.35); color: #fff; }
+html[data-theme="dark"] ::placeholder { color: #8d897f; opacity: 1; }
+html[data-theme="dark"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #b79cff !important; outline-offset: 2px; }
+
+/* ---------- headings: white gel pen with a soft glow; the marker stripe becomes a neon highlighter ---------- */
+html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .dock-card-title { color: var(--ink); text-shadow: 0 0 18px rgba(243, 239, 228, 0.12); }
+html[data-theme="dark"] nav h1 { color: var(--ink); background: linear-gradient(transparent 62%, rgba(255, 217, 94, 0.3) 62%); text-shadow: 0 0 16px rgba(255, 217, 94, 0.3); }
+html[data-theme="dark"] nav.bg-white { background: #101013; border-bottom: 2px dashed rgba(243, 239, 228, 0.3); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
+
+/* ---------- paper scraps: charcoal sheets with a chalk outline, a faint sheen and a chalk-dust shadow ---------- */
+html[data-theme="dark"] main .bg-white {
+  background: linear-gradient(180deg, #1c1c21 0%, #151519 100%);
+  border: 2px solid rgba(243, 239, 228, 0.6);
+  box-shadow: 4px 5px 0 rgba(243, 239, 228, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+/* washi tape glows a little more on black */
+html[data-theme="dark"] .app-tab > .bg-white::before, html[data-theme="dark"] .space-y-4 > .bg-white::before, html[data-theme="dark"] .space-y-5 > .bg-white::before { background: rgba(255, 217, 94, 0.88); }
+html[data-theme="dark"] .space-y-4 > .bg-white:nth-child(even)::before, html[data-theme="dark"] .space-y-5 > .bg-white:nth-child(even)::before { background: rgba(255, 143, 194, 0.82); }
+html[data-theme="dark"] .space-y-4 > .bg-white:nth-child(3n)::before, html[data-theme="dark"] .space-y-5 > .bg-white:nth-child(3n)::before { background: rgba(63, 224, 208, 0.8); }
+
+/* ---------- sticker buttons: chalk outline + chalk offset shadow ---------- */
+html[data-theme="dark"] button[class*="bg-"]:not(.close-modal):not(.cal-nav),
+html[data-theme="dark"] a[class*="bg-danger"] { border-color: rgba(243, 239, 228, 0.8); box-shadow: 2px 3px 0 var(--ink-edge); }
+html[data-theme="dark"] button[class*="bg-"]:not(.close-modal):not(.cal-nav):hover { box-shadow: 3px 4px 0 var(--ink-edge); }
+html[data-theme="dark"] button[class*="bg-"]:not(.close-modal):not(.cal-nav):active, html[data-theme="dark"] a[class*="bg-danger"]:active { box-shadow: 0 0 0 transparent; }
+html[data-theme="dark"] .sound-toggle, html[data-theme="dark"] .yl-theme-btn { background: var(--sun); border-color: rgba(243, 239, 228, 0.85); box-shadow: 2px 3px 0 var(--ink-edge); }
+html[data-theme="dark"] .cal-nav, html[data-theme="dark"] .dock-slip { box-shadow: 2px 2px 0 var(--ink-edge); }
+html[data-theme="dark"] .yl-theme-btn { margin-right: 0.35rem; }
+.yl-theme-btn { margin-right: 0.35rem; }
+
+/* ---------- fields: darker than the sheet, like writing on a blank strip ---------- */
+html[data-theme="dark"] main input[type="text"], html[data-theme="dark"] main input[type="number"], html[data-theme="dark"] main input[type="email"],
+html[data-theme="dark"] main input[type="date"], html[data-theme="dark"] main textarea, html[data-theme="dark"] .fixed input[type="text"],
+html[data-theme="dark"] .fixed input[type="email"], html[data-theme="dark"] .fixed input[type="password"], html[data-theme="dark"] .cal-select { background: #0f0f12; color: var(--ink); border-color: rgba(243, 239, 228, 0.32); }
+html[data-theme="dark"] main input:focus, html[data-theme="dark"] main textarea:focus, html[data-theme="dark"] .fixed input:focus, html[data-theme="dark"] .cal-select:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255, 143, 194, 0.28); }
+html[data-theme="dark"] #private-journal { background-color: #0f0f12; color: var(--ink); caret-color: var(--pink); background-image: repeating-linear-gradient(transparent, transparent 27px, rgba(140, 175, 255, 0.2) 27px, rgba(140, 175, 255, 0.2) 28px); }
+
+/* ---------- modals: a chalk-edged note pinned to black paper ---------- */
+html[data-theme="dark"] .fixed.inset-0 > div { background: #16161a; border-color: rgba(243, 239, 228, 0.7) !important; box-shadow: 6px 7px 0 rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05); }
+html[data-theme="dark"] .mobile-bottom-nav { background: #101013; border-top: 2px dashed rgba(243, 239, 228, 0.28); }
+
+/* ---------- calendar heat levels: brighter = more done ---------- */
+html[data-theme="dark"] .cal-day.lvl1 { background: #123a35; }
+html[data-theme="dark"] .cal-day.lvl2 { background: #1a5a52; }
+html[data-theme="dark"] .cal-day.lvl3 { background: #1d7a6f; color: #fff; }
+html[data-theme="dark"] .cal-day.lvl4 { background: var(--teal); color: #0b0b0d; font-weight: 700; }
+html[data-theme="dark"] .cal-day.done::after { color: #4ade80; }
+html[data-theme="dark"] .cal-day.slip::after { color: #ff6b8b; }
+html[data-theme="dark"] .cal-day.today { outline-color: var(--pink); }
+
+/* ---------- Support page: the breathing orb glows like a lamp ---------- */
+html[data-theme="dark"] .sp-orb {
+  background: radial-gradient(circle at 35% 30%, #f4f0ff 0%, #8fc0f5 36%, #7f62e6 100%);
+  border-color: rgba(214, 205, 247, 0.6);
+  box-shadow: 0 0 0 8px rgba(143, 120, 235, 0.18), 0 0 46px rgba(143, 120, 235, 0.55);
+}
+html[data-theme="dark"] .sp-cue { text-shadow: 0 0 14px rgba(190, 180, 240, 0.35); }
+
+/* ---------- index cards in the Dock card viewer ---------- */
+html[data-theme="dark"] .dcv-card { --paper: #18181c; }
+html[data-theme="dark"] .dcv-card::after { opacity: 0.6; }
+
+/* ---------- toasts and snackbars ---------- */
+html[data-theme="dark"] .yl-n-toast, html[data-theme="dark"] .yl-snack, html[data-theme="dark"] .dc-toast { background: #2b2b31; border: 1px solid rgba(243, 239, 228, 0.22); color: var(--ink); }
+
+/* ---------- Android app shell ---------- */
+html[data-theme="dark"].yl-android { --yl-surface: #121215; --yl-on: #f3efe4; }
+html[data-theme="dark"] .yl-appbar { border-bottom-color: rgba(243, 239, 228, 0.28); }
+html[data-theme="dark"] .yl-appbar.is-scrolled { box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6); }
+html[data-theme="dark"] .yl-icon-btn:active, html[data-theme="dark"] .yl-fab:active { background: rgba(243, 239, 228, 0.14); }
+html[data-theme="dark"].yl-android .nav-tab-btn { color: #b8b4a8 !important; }
+html[data-theme="dark"].yl-android .nav-tab-btn.is-active { color: #f3efe4 !important; }
+html[data-theme="dark"].yl-android .nav-tab-btn.is-active i { background: var(--yl-ind); color: #1b1b1f; border-color: rgba(243, 239, 228, 0.8); box-shadow: 1.5px 1.5px 0 var(--ink-edge); }
+html[data-theme="dark"].yl-android .nav-tab-btn:active i { background: rgba(243, 239, 228, 0.16); }
+html[data-theme="dark"].yl-android .mobile-bottom-nav, html[data-theme="dark"] .yl-appbar { background: var(--yl-surface); }
+html[data-theme="dark"] .yl-text-btn { border-color: rgba(243, 239, 228, 0.8); box-shadow: 1.5px 1.5px 0 var(--ink-edge); color: #1b1b1f; }
+
+/* ---------- messages built by scripts with inline colours ---------- */
+html[data-theme="dark"] #auth-problem { background: #2a2513 !important; border-color: rgba(243, 239, 228, 0.6) !important; color: var(--ink); }
+html[data-theme="dark"] #auth-problem button { background: #1a1a1e !important; color: var(--ink); border-color: rgba(243, 239, 228, 0.6) !important; }
