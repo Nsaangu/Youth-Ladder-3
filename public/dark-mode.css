@@ -1260,6 +1260,10 @@ html[data-theme="dark"] .yl-n-btn.danger {
 html[data-theme="dark"] .yl-n-modmsg {
   color: #f09e9e;
 }
+html[data-theme="dark"] .yl-n-push {
+  background: #0c1228;
+  border: 1.5px solid #1f2747;
+}
 
 /* ===== cloud-backup.css ===== */
 html[data-theme="dark"] .ylcb-dialog {

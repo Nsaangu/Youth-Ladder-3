@@ -10,7 +10,7 @@
 (() => {
   "use strict";
 
-  const MAX_PER_GAME = 5; // tables (waiting + active) allowed per game
+  const MAX_PER_GAME = 15; // tables (waiting + active) allowed per game
   const $ = (id) => document.getElementById(id);
   const A = () => window.APP;
   const me = () => A()?.state?.profile || null;
@@ -944,6 +944,7 @@
         ),
         el("div", { class: "flex flex-wrap gap-2" }, ...hypeControls)
       ),
+      window.ylzReact?.pad(room, A()?.sb, isSpectator),
       el("div", { class: "ag-rules-box" }, el("strong", {}, "Rules: "), meta.rules)
     );
   }
@@ -1041,7 +1042,7 @@
       }))
     );
 
-    return [tablesSection, catalogSection];
+    return [window.ylzReact?.queue(live, A()?.sb), tablesSection, catalogSection].filter(Boolean);
   }
 
   function ensureGamesLayout() {

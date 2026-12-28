@@ -54,3 +54,8 @@ html.yl-android .yl-n-toast { bottom: calc(var(--yl-nav, 80px) + 16px + env(safe
 .yl-n-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.3rem; }
 .yl-n-btn.danger { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; }
 .yl-n-modmsg { color: #b91c1c; }
+
+/* push settings */
+.yl-n-push { margin-top: 0.8rem; padding: 0.4rem 0.7rem 0.7rem; background: #eef2ff; border: 1.5px solid #c7d2fe; border-radius: 12px; }
+.yl-n-pushh { margin: 0.3rem 0; font-size: 0.95rem; }
+.yl-n-pushmsg { min-height: 1.2em; }

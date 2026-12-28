@@ -15,7 +15,7 @@
   const me = () => A()?.state?.profile || null;
   const $ = (id) => document.getElementById(id);
   const MAX_ITEMS = 80;
-  const DEFAULT_PREFS = { games: true, cheers: true, updates: true, mod: true, device: false };
+  const DEFAULT_PREFS = { games: true, cheers: true, updates: true, mod: true, device: false, discreet: true };
 
   function el(tag, cls, ...kids) {
     const e = document.createElement(tag);
@@ -39,6 +39,8 @@
   const saveStore = () => { try { localStorage.setItem(sKey(), JSON.stringify({ ...store, ann: annList.slice(0, 10) })); } catch { /* storage full: ignore */ } };
   const savePrefs = () => { try { localStorage.setItem(pKey(), JSON.stringify(prefs)); } catch { /* ignore */ } };
 
+  // which kinds of push this person wants (sent with the device address; "discreet" hides all details)
+  const catsFromPrefs = () => ["games", "cheers", "updates", A()?.isStaff?.() ? "mod" : null].filter((c) => c && prefs[c]).concat(prefs.discreet ? ["discreet"] : []);
   const group = (type) => (type === "mod_post" ? "mod" : type === "update" ? "updates" : /^(game_hype|game_encourage|hype|encourage)$/.test(type) ? "cheers" : "games");
   const ICON = { game_join: "🎲", game_turn: "🎲", game_over: "🏆", game_hype: "🙌", game_encourage: "🌸", hype: "🙌", encourage: "🌸", update: "📣", mod_post: "📝" };
 
@@ -137,7 +139,14 @@
     if (id === uid) return;
     stopPolling(); closePanel();
     uid = id; store = null; annList = []; devList = [];
-    if (uid) { loadStore(); startPolling(); } else { $("yl-ann-banner")?.replaceChildren(); }
+    if (uid) {
+      loadStore(); startPolling();
+      window.ylPush?.refresh(catsFromPrefs());                       // keep this device's push address up to date
+      const auth = A()?.sb?.auth;                                     // a log-out removes this device's push address first
+      try {
+        if (auth && typeof auth.signOut === "function" && !auth.__ylPush) { const orig = auth.signOut.bind(auth); auth.signOut = async (...a) => { try { await window.ylPush?.forgetDevice(); } catch { /* ignore */ } return orig(...a); }; auth.__ylPush = true; }
+      } catch { /* never let this stop the bell from working */ }
+    } else { $("yl-ann-banner")?.replaceChildren(); }
     paintBell(); paintBanner(); mountDevComposer();
   }
   setInterval(watchLogin, 1500);
@@ -214,14 +223,22 @@
     try {
       const LN = window.Capacitor?.Plugins?.LocalNotifications;
       if (LN) { await LN.schedule({ notifications: [{ id: Math.floor(Date.now() % 2e9), title: clip(it.title, 60), body: clip(it.body, 120), schedule: { at: new Date(Date.now() + 300) } }] }); return; }
-      if ("Notification" in window && Notification.permission === "granted") new Notification(clip(it.title, 60), { body: clip(it.body, 120), tag: "yl-" + (it.key || it.id || "n") });
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const o = { body: clip(it.body, 120), tag: "yl-" + (it.key || it.id || "n"), icon: "/icon-192.png" };
+      const reg = await navigator.serviceWorker?.getRegistration?.("/");
+      if (reg?.showNotification) await reg.showNotification(clip(it.title, 60), o);      // the only way phone browsers allow it
+      else new Notification(clip(it.title, 60), o);
     } catch { /* ignore */ }
   }
   async function askDevicePermission() {
     try {
       const LN = window.Capacitor?.Plugins?.LocalNotifications;
       if (LN) { const r = await LN.requestPermissions(); return r.display === "granted"; }
-      if ("Notification" in window) return (await Notification.requestPermission()) === "granted";
+      if ("Notification" in window) {
+        const ok = (await Notification.requestPermission()) === "granted";
+        if (ok) navigator.serviceWorker?.register?.("/sw.js").catch(() => {});
+        return ok;
+      }
     } catch { /* ignore */ }
     return false;
   }
@@ -319,7 +336,7 @@
       const l = el("label", "yl-n-set"); const c = el("input"); c.type = "checkbox"; c.checked = !!prefs[k];
       c.addEventListener("change", async () => {
         if (k === "device" && c.checked) { const ok = await askDevicePermission(); if (!ok) { c.checked = false; prefs.device = false; savePrefs(); return alert("Device alerts are blocked. Allow notifications for this site or app in your phone or browser settings."); } }
-        prefs[k] = c.checked; savePrefs(); paintBell(); paintBanner();
+        prefs[k] = c.checked; savePrefs(); paintBell(); paintBanner(); window.ylPush?.syncCats(catsFromPrefs());
       });
       l.append(c, el("span", "", el("strong", "", label), el("small", "", extra))); return l;
     };
@@ -327,7 +344,36 @@
       mk("cheers", "🙌 Hype and encouragement", "Anonymous cheers on your posts, comments and games."),
       mk("updates", "📣 Update notices", "Heads-up from the developers about upcoming updates."),
       A()?.isStaff?.() ? mk("mod", "📝 New posts (moderators)", "An alert with the full text of every new post, so you can remove anything that does not belong.") : null,
-      mk("device", "📲 Alert me outside the app", "Shows a phone or browser alert while the site or app is open in the background. When the app is fully closed, alerts wait until you open it again."));
+      mk("device", "📲 Alert me outside the app", "Shows a phone or browser alert while the site or app is open in the background. For alerts when everything is closed, use push below."));
+    const box = el("div", "yl-n-push"); d.append(box); fillPush(box);
+  }
+
+  // ---------- push notifications (work even when the site or app is closed) ----------
+  async function fillPush(box) {
+    const P = window.ylPush; if (!P) return;
+    const st = await P.status();
+    if (!st.configured || !box.isConnected) return;
+    box.replaceChildren(el("h3", "yl-n-pushh", "🔔 Push notifications"), el("p", "yl-n-small", "Hear about things even when this site or app is closed. Messages are generic (they never contain your posts or moves) and a company that delivers them (Google, Apple or Mozilla) can only see that something arrived, not what it was."));
+    const msg = el("p", "yl-n-small yl-n-pushmsg"); msg.setAttribute("role", "status");
+    const dis = el("label", "yl-n-set"), dc = el("input"); dc.type = "checkbox"; dc.checked = !!prefs.discreet;
+    dc.addEventListener("change", () => { prefs.discreet = dc.checked; savePrefs(); P.syncCats(catsFromPrefs()); });
+    dis.append(dc, el("span", "", el("strong", "", "🕶 Discreet (recommended)"), el("small", "", "Every push just says \"New notification\", so nobody glancing at your lock screen learns anything.")));
+    if (st.needsInstall) { box.append(el("p", "yl-n-small", "On iPhone and iPad: tap Share, then \"Add to Home Screen\", open Youth Ladder from its new icon, and come back to this page to turn push on."), msg); return; }
+    if (!st.supported) { box.append(el("p", "yl-n-small", "This browser cannot receive push notifications. The Android app and most up-to-date browsers can."), msg); return; }
+    const b = btn("yl-n-btn" + (st.enabled ? "" : " primary"), st.enabled ? "Turn off push on this device" : "Turn on push on this device", null, async () => {
+      b.disabled = true; msg.textContent = "Working…";
+      if (st.enabled) { await P.disable(); }
+      else {
+        const r = await P.enable(catsFromPrefs());
+        if (!r.ok) {
+          msg.textContent = { denied: "Notifications are blocked. Allow them for this site (or app) in your browser or phone settings, then try again.", blocked: "This browser blocked push (some privacy browsers do). Try another browser or the Android app.", "ios-install": "Add this site to your Home Screen first.", login: "Please log in first.", unsupported: "This browser cannot receive push.", "not-configured": "Push is not switched on for this site yet." }[r.reason] || "Could not turn push on. Please try again.";
+          b.disabled = false; return;
+        }
+      }
+      fillPush(box);
+    });
+    box.append(dis, el("div", "yl-n-actions", b), msg);
+    if (st.enabled) msg.textContent = "Push is on for this device.";
   }
 
   // ---------- head developer: send an update notice ----------
@@ -372,6 +418,7 @@
   }
   document.addEventListener("app:tab", (e) => { if (e.detail?.tab === "dev") mountDevComposer(); });
 
+  navigator.serviceWorker?.addEventListener?.("message", (e) => { if (e.data && e.data.yl === "notification-click") open(); });
   function init() { mountWebBell(); paintBanner(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
   document.addEventListener("yl:update-guard", () => { window.ylUpdateGuard?.list().then((l) => { snaps = l; }).catch(() => {}); });

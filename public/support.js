@@ -596,7 +596,7 @@
     box.replaceChildren(h("section", { class: "sp-card tone-lavender", id: "sp-lead-card" },
       h("div", { class: "sp-card-head" }, icon("bell", 40), h("div", {}, h("h3", { class: "sp-h" }, "Lead developer tools"), h("p", { class: "sp-p" }, "Only the head developer and lead developers see this."))),
       S.setupMissing ? h("p", { class: "sp-note" }, "The support tables are not set up yet. Run support-page.sql in Supabase, then reload.") : null,
-      toggle,
+      toggle, window.ylzReact?.panel(c),
       h("h4", { class: "sp-sub" }, ed.id ? "Edit event" : "Add an event"),
       h("p", { class: "sp-p sp-quiet" }, "Times are Zambia time (CAT). The countdown is the same for everyone, wherever they are."),
       h("div", { class: "sp-form" }, title, details,
