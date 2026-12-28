@@ -168,7 +168,7 @@ begin
   if v_url is null or v_secret is null then return; end if;
   begin
     perform net.http_post(url := v_url, body := p_body,
-      headers := jsonb_build_object('Content-Type', 'application/json', 'X-Push-Secret', v_secret), timeout_milliseconds := 3000);
+      headers := jsonb_build_object('Content-Type', 'application/json', 'X-Push-Secret', v_secret), timeout_milliseconds := 8000);
   exception when others then
     null;                                                    -- a push problem must never block a post or a notice
   end;
@@ -195,7 +195,6 @@ end $$;
 do $$ begin
   if to_regclass('public.post_hypes') is not null then
     drop trigger if exists push_cheer on public.post_hypes;
-    create trigger push_cheer after insert on public.post_hypes for each row execute function public.push_on_cheer();
   end if;
   if to_regclass('public.app_announcements') is not null then
     drop trigger if exists push_update on public.app_announcements;

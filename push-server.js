@@ -51,17 +51,20 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
     updates: { title: '📣 News from the developers', body: 'Open Youth Ladder to read it.' },
     mod: { title: '📝 New post to review', body: 'Open Youth Ladder to look.' },
   };
+  const NOTE = { hype: "🙌 Someone hyped your post", encourage: "🌸 Someone encouraged your post", hype_comment: "🙌 Someone hyped your comment", encourage_comment: "🌸 Someone encouraged your comment", care: "💛 Someone sent you care", strength: "💪 Someone sent you strength", relate: "🤝 Someone relates to your post", comment: "💬 New comment on your post" };
   const GENERIC = { title: 'New notification', body: 'Open Youth Ladder.' };
   function compose(msg, discreet) {
     if (discreet) return { ...GENERIC, c: 'any' };
     const t = CAT_TEXT[msg.cat] || GENERIC;
+    if (msg.cat === 'cheers' && msg.snippet) return { title: NOTE[msg.sub] || t.title, body: `Post: “${msg.snippet}”`, c: msg.cat };
     return { title: t.title, body: t.body, c: msg.cat };
   }
   // the encrypted Web Push payload may carry a little more (a sub-type, the announcement title); nothing private
   function webPayload(msg, discreet) {
     if (discreet) return { c: 'any' };
     const p = { c: msg.cat };
-    if (msg.sub) p.s = String(msg.sub).slice(0, 12);
+    if (msg.sub) p.s = String(msg.sub).slice(0, 20);
+    if (msg.cat === 'cheers' && msg.snippet) { p.t = String(msg.snippet).slice(0, 60); p.p = msg.post; }
     if (msg.cat === 'updates' && msg.title) p.t = String(msg.title).slice(0, 80);
     if (msg.cat === 'mod' && msg.flag) p.f = 1;
     return p;
@@ -107,7 +110,7 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
     });
     if (r.ok) return { ok: true };
     const text = await r.text().catch(() => '');
-    return { ok: false, gone: r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(text) };
+    return { ok: false, gone: r.status === 404 || /UNREGISTERED/.test(text) };
   }
 
   // ---------- sending ----------
@@ -116,7 +119,7 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
     try {
       if (sub.kind === 'webpush' && webOk) {
         await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(webPayload(msg, discreet)),
-          { TTL: 3600, urgency: 'normal', topic: (discreet ? 'any' : String(msg.cat || 'any')).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) });
+          { TTL: 3600, urgency: 'normal', topic: (discreet ? 'any' : String(msg.cat || 'any') + (msg.post || '')).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) });
         return { ok: true };
       }
       if (sub.kind === 'fcm' && fcmAccount) return await sendFcm(sub.token, compose(msg, discreet));
@@ -129,8 +132,8 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
   // never send the same kind of push to the same person more than once in a short while
   const lastSent = new Map();
   const MIN_GAP = { games: 20000, cheers: 45000, updates: 0, mod: 8000 };
-  const shouldSend = (uid, cat) => {
-    const gap = MIN_GAP[cat] ?? 15000, k = `${uid}:${cat}`, t = now();
+  const shouldSend = (uid, cat, post) => {
+    const gap = MIN_GAP[cat] ?? 15000, k = `${uid}:${cat}:${post || ''}`, t = now();
     if (gap && t - (lastSent.get(k) || 0) < gap) return false;
     lastSent.set(k, t);
     if (lastSent.size > 5000) for (const [kk, v] of lastSent) if (t - v > 120000) lastSent.delete(kk);
@@ -141,7 +144,7 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
     if (!enabled) return { sent: 0 };
     let list = [];
     try { list = (await targets(msg.cat, users, audience)) || []; } catch { return { sent: 0 }; }
-    if (users) { const ok = new Set(users.filter((u) => shouldSend(u, msg.cat))); list = list.filter((s) => ok.has(s.user_id)); }
+    if (users) { const ok = new Set(users.filter((u) => shouldSend(u, msg.cat, msg.post))); list = list.filter((s) => ok.has(s.user_id)); }
     let sent = 0; const dead = [];
     for (let i = 0; i < list.length; i += 25) {
       const res = await Promise.all(list.slice(i, i + 25).map((s) => sendOne(s, msg)));
@@ -152,13 +155,17 @@ function createPush({ env, fetchImpl, now = () => Date.now() }) {
   }
 
   // used by the games code in server.js
-  const notifyUser = (uid, cat, sub) => deliver({ cat, sub }, [uid], null).catch(() => {});
+  const notifyUser = (uid, cat, sub) => {
+    const p = deliver({ cat, sub }, [uid], null).catch(() => {});
+    globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(p); // keep Vercel awake until the push has left
+    return p;
+  };
 
   // called by database triggers (cheers, developer notices, new posts for moderators)
   async function handleHook(headerSecret, body) {
     if (!enabled || !headerSecret || headerSecret.length !== SECRET.length || !crypto.timingSafeEqual(Buffer.from(headerSecret), Buffer.from(SECRET))) return { status: 401, json: { error: 'no' } };
     const ev = body && body.event;
-    if (ev === 'cheer' && /^[0-9a-f-]{36}$/i.test(String(body.user || ''))) return { status: 200, json: await deliver({ cat: 'cheers' }, [body.user], null) };
+    if (ev === 'cheer' && /^[0-9a-f-]{36}$/i.test(String(body.user || ''))) return { status: 200, json: await deliver({ cat: 'cheers', sub: String(body.kind || ''), post: Number(body.post) || '', snippet: String(body.snippet || '').slice(0, 60) }, [body.user], null) };
     if (ev === 'update') return { status: 200, json: await deliver({ cat: 'updates', title: String(body.title || '') }, null, 'all') };
     if (ev === 'modpost') return { status: 200, json: await deliver({ cat: 'mod', flag: !!body.flag }, null, 'staff') };
     return { status: 400, json: { error: 'unknown event' } };
