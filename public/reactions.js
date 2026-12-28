@@ -1,21 +1,25 @@
 (() => {
   const R = 11025; // low sample rate, 8-bit steps: the retro sound, with no audio files
   const ART = { // o skin, y gold, b blue, k dark, w white
-    clap:    ["..w......w..","...w....w...","..oo....oo..",".ooo....ooo.",".oooo..oooo.","..ooo..ooo..","..ooooooooo.","...ooooooo..","....bb.bb...","...bbb.bbb.."],
+    clap:    [],
     trumpet: ["............","..........y.",".........yy.","..y.y.y.yyy.","..y.y.yyyyy.","yyyyyyyyyyy.",".yyyyyyyyyy.","..y...y.yyy.","..yyyyy..yy.","..........y."],
     sigh:    [".....kkk....","....kooook..","....okook...","....oooo....",".....oo.....","oo..bbbb..oo",".obbbbbbbbo.","....bbbb....","....k..k....","...kk..kk..."],
     walk:    ["....kk......","...kooo.....","...oooo.....","....bb......","..obbbbo....","..o.bb..o...","....kkk.....","...kk.kk....","..kk...k....",".kk....kk..."]
   };
-  const COL = { o: "#ffbe7d", y: "#ffd21f", b: "#2f7cf6", k: "#3b2416", w: "#fff" };
+  const COL = { s: "#be703e", o: "#ffbe7d", y: "#ffd21f", b: "#2f7cf6", k: "#3b2416", w: "#fff" };
   const ALT = {
-    clap: ["............","....w..w....",".....ww.....",".....oo.....","....oooo....","...oooooo...","...oooooo...","....oooo....","....bbbb....","...bbbbbb..."],
+    clap: [],
     walk: ["....kk......","...kooo.....","...oooo.....","....bb......","...obbo.....","....bbo.....","....kk......","....kk......","....kk......","....kkk....."]
   };
+  // Clapping hands: pixelated from Noto Emoji (Apache 2.0), see emoji-LICENSE.txt
+  const IMG = { clap: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIgAAACICAYAAAA8uqNSAAAE2klEQVR42u2dv2sUQRTHV0mihHjIYX4cHAq5FMHGQBDr9KksRP8AqzRWtmJrZWPlH6AgWtlfWg1C0hshEozxJMoZglFBG5v5js5jmNnN3d7n0w3e7u1tHm8+vnk7WxQAAAAA1XOKWzBYXDjf/h3z+c9fd0v9G57mTwIECBAgUA5j3IKTdQbr+N7+U2c8PXuTDAJMMUCAAA4C0c4Q6xzv9j6SQYApBggQwEEgu5NYzLfmyCDAFAMECOAgA0jsWkgqVv+FOoY6SCyWs5TdP0IGAQIECBAYFQdJdYre9oE7h3eaznj7Qd8ZNxZ+hR3gejN4fbH9Hd71JjqKdXxq/wgZBAgQIECgJEp/Lia3UxRb7rD/dizoFPrvbzbOOuOVW4fB79fjO3cbRU4HSXWOWMegDgJMMUCAwIBQeR3Ecwqd85/LJR133PGiO2wU21FOUmzEOYxVJ8ldF7GwnCP3s7pkECBAgACBkqi8DtJbP+N+YGbSGXbv7Tvj5avfXSdYveQev/vTHR++DzqGElsX8ZxA1mpMBzN+//TlL0n3GwcBphggQAAH+Y+DvJA6yGIn6BTdx+7nV27LnN8eDzuJIo7SfTIV/Hiqk5i/V1AHu/Fswj2f0e+S20nIIECAAAECJZF9LcZae/DWPmRtRZ1C6yCek9yfdY+fEAf5IY4ydVEcI+wk5tqOoD2vqXgOsxX+Pu1XIYMAUwwQIDAqDuLNofL/du336L/cced4WWvR8XKxE6wbeE7y6SjsJM2WOE/PGXtrNQuHaTdE6zRax7GczXAgMggQIECAAA7yF+kpbawWYYdYCs/RXj/Ixn5WJzHPL3WS2LUaMggQIECAABRFUUI/SGz/h9ZBvLqDOoSBOogSXScRB9LrtfDqFrIWpOc3r1+cJ/bZYTIIMMUAAQJ1cRCr/8PcE0ycJNohUp1k7Vz4BIaT6NpKf/NDkoOYPbk4CDDFAAECOMg/HcTb/+M47BiWU1TuJHo+6zmbVIweWhwEmGKAAIGacuJ7tVs9qeoE6hCxTuM926vo2kwxXu4NsOoser8q7lElgwABAgQIDIuD6H4VvfWjKKewelJzO4npBGQQAAIECBAYSAcx9yY/2HMPmHHXZrQuYe7/IVjHV17XyIzuj5L9WWEyCBAgQIDAkDqIhbdvqNRFivZk8HizrmHUSXwHATIIECBAgMAwOEj298BadZHUtRavh5S1FTIIECBAgMAwOoii74630Pe8+u9Tcd97q8/q6rOz3UffDOcAMggQIECAQB0dJDfmWo28V3ZlTc9gvB+m7lwhgwBTDBAgMBoOonUNC6tuoufrv3bf12Lu8VVztAdVe1TJIMAUAwQIjIqD5HYORffY8vZZXQ3vKzp0tON+jzqZPgtNBgGmGCBAYEgw99D09kFN7AdRXm0+dMbXlu6EHcd4/8zAO4nuiyprTV7PreyLqmtXSuq+qGQQIECAAIGKSK6DxK7NKPOtubjvs3pam63gHF/53uv6/UX4HXXeWovR75HbOcggQIAAAQIVEV0HsbD2LItdqzH3QDPw6iaWo+TGeAedOoeuRcXebzIIMMUAAQJ1cZBUUvcXiZ1jkx1FMXpg9T25FoPmGGQQIECAAIG6OsigkX3PtURO2jHIIECAAAECAAAAAAAAAAAAAAAAUDv+AHIr6ntslgOYAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIgAAACICAYAAAA8uqNSAAAEsklEQVR42u3dMU8TYRzH8aNABYlEEopQMCEqDMSFOEBMDMTFxcE3wKSLTjryChjddNHJN8Dg4kIkDEKMkclBkMSIRSmxpEQgBaqDLv/fJc+T40p7bb+f7WjvuLb/Ps8vz/PcNQgAAAAAAAAAAAAAAAAAAAAAAACA+tPSbC+49+LQnzj77+xuNtV7luI7AgoEFAiaNIPEzQw++cKW8/FMz0BTZxJaEFAgoEBABvmfGZbbzePlnZKt+G85+/jlrNleenVktqem887n6/EyDwebKpPQgoACAQWCRskgccc18gtp+4dheQlvNiIdb/FtxplJfDSTaAap97kfWhBQIKBAcEbaan0CP1/bLjo11mG2c/MFu726b7azwz32gFdH7PaXtUjnkzuwx8t2FiqasfIb5+wftss200wexcpslc4stCCgQECBoFEziM51BGNXbAa43mu2F1/uyuOtdv++kvwHdybRcQ8dF8lOu88///y7zRAyLqIZK6Qj2jCJrl/xrVehBQEFAgoECXXm4/zecQHpw0PrMWRcpPzp0GyH1nc86XKfUFHWk5R+m+0fnw/M9tpKmzOz+PheT7De6sxYvvUql+7aj5BxENDFgAJBnaj6OEjoOpT3dpxiSfvg2XZnHz4yYTPD4lObKabmLsgZ2MySKtrMkr2Zlgxijxd3riYonsgfWqN9o3XcKBikBQFdDCgQkEFO49qJ8+HcQtH2+fd6nNtrK3s2k8zuRcokaur+Rec4hW+uJuRQhim6j2hBQBcDCgTNqOZzMb41qZohRiaOnRlE6f6hjKGZRNaIhshcTtQ1r6E1s5LBQpnJM/fjuy6HFgR0MaBAkFBVHwfRzKHrL7JDto/X9R0619I/eujMMJoxtI8P9fm6nkQzhxofNpt6v5K438jYcz+0IKBAQIGADPKvIiVjBJJBfHMvt2bs/h8f2effeNHlHGeYmj1vM8jcfrTMoeT5qXTU/e356TiProntn8nSgoAuBhQIyCCnUN48cmYMHZfwjXOMP7PH//BgSx7vdmag0LjHvs0AwfEZv0WyPkSvRV5b2Y10OJ37ijs3QwsCCgQUCBolg/juB+JbA+q7TmbgsR1XCV27K/tHHveoNP3/faVI71++YL/jlb5fCC0IKBBQIGiUDBK+h5d7nEPp3Imu98je7pZxBbm3+6/jZH8i3a2JOh1aEFAgoEBQrxnE9/speo+t/OqJM2N415TKeo+Q4zY+dVoQUCCgQNAEGSRqJgnefbU73JG5Gs91MsF2uqk+QO7VDroYUCAgg1SoT404V1PzNaUJw/1BQBcDCgRkkNP1mb65mlAm6U3Xd+bQ+6Suu9fI6u/F0IKALgYUCOpUS9JP0Pubd8ue61pqfd2LT8T7pOo4kS/T0YKALgYUCBIq8YMGvnGSzKQdRwjd+10jTLXXi7TJ3NCwjQi5+UKsj6TSmYMWBBQIKBBUSUu9v4DIv0ej92nVa2GLJ9FOwHctrRxP7wOr+kc7zbbORZFBQBcDCgRkkPrMJCq/ascd9D6uqXSXc/9yyV6Xo79/o/T3XnxzK9XOHLQgoEBAgYAMkoyMUm3Vzhi0IKBAQIEAAAAAAAAAAAAAAAAAqIC/UUaBIrQRPkYAAAAASUVORK5CYII="] };
   const sprite = (name, f) => {
-    const c = document.createElement("canvas"); c.width = c.height = 14;
+    if (IMG[name]) return IMG[name][f ? 1 : 0];
+    const c = document.createElement("canvas");
     const g = c.getContext("2d"), px = [];
     const rows = f ? ALT[name] || (name === "sigh" ? ART[name].map((r) => [...r].reverse().join("")) : [...ART[name].slice(1), "............"]) : ART[name];
-    rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== "." && px.push([x + 1, y + 2, COL[ch]])));
+    const n = Math.max(rows[0].length, rows.length) + 2; c.width = c.height = n;
+    rows.forEach((row, y) => (name === "walk" ? [...row].reverse() : [...row]).forEach((ch, x) => ch !== "." && px.push([x + (n - row.length >> 1), y + (n - rows.length >> 1), COL[ch]])));
     g.fillStyle = "#14101c"; px.forEach(([x, y]) => g.fillRect(x - 1, y - 1, 3, 3));
     px.forEach(([x, y, col]) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); });
     return c.toDataURL();
@@ -53,7 +57,7 @@
   const noise = () => Math.random() * 2 - 1, TAU = 2 * Math.PI;
   let air = 0;
   const tone = {
-    clap: [0.14, (t) => noise() * (Math.exp(-t * 60) + 0.5 * Math.exp(-Math.abs(t - 0.012) * 300))],
+    clap: [0.2, (t) => noise() * (t < 0.022 ? Math.exp(-(t % 0.011) * 500) : Math.exp(-(t - 0.022) * 40) * 0.7)],
     trumpet: [0.9, (t) => {
       const k = Math.min(3, t / 0.14 | 0), f = [392, 523, 659, 784][k], w = TAU * f * t + 1.5 * Math.sin(TAU * 6 * t);
       return 0.45 * (Math.sin(w) + 0.6 * Math.sin(2 * w) + 0.35 * Math.sin(3 * w)) * Math.min(1, (t - k * 0.14) * 40, (0.9 - t) * 4);
@@ -62,35 +66,61 @@
       air += (noise() - air) * 0.25;
       return (air * 0.9 + 0.35 * Math.sin(TAU * (330 * t - 65 * t * t))) * Math.pow(Math.max(0, Math.sin(Math.PI * t / 1.2)), 1.5);
     }],
-    walk: [1.8, (t) => {
-      const u = t % 0.36, step = (v) => v < 0 ? 0 : Math.sin(TAU * 95 * v) * Math.exp(-v * 45) + noise() * 0.4 * Math.exp(-v * 130);
-      return step(u) + 0.5 * step(u - 0.08);
+    walk: [3.2, (t) => {
+      const step = (v) => v < 0 ? 0 : Math.sin(TAU * 95 * v) * Math.exp(-v * 45) + noise() * 0.4 * Math.exp(-v * 130);
+      const v = t - 2.9; // the door slams behind them
+      if (v >= 0) return Math.sin(TAU * 65 * v) * Math.exp(-v * 14) + noise() * 0.6 * Math.exp(-v * 30);
+      return t < 2.4 ? step(t % 0.36) + 0.5 * step(t % 0.36 - 0.08) : 0;
     }]
   };
   function play(name, who) {
-    const a = audio(), [len, fn] = tone[name], b = a.createBuffer(1, len * R, R);
-    b.getChannelData(0).forEach((_, i, d) => d[i] = Math.round(Math.max(-1, Math.min(1, fn(i / R))) * 64) / 128);
+    const a = audio(), [len, fn] = tone[name], clap = name === "clap", rate = clap ? 22050 : R, b = a.createBuffer(1, len * rate, rate);
+    b.getChannelData(0).forEach((_, i, d) => d[i] = Math.round(Math.max(-1, Math.min(1, fn(i / rate))) * 64) / 128);
     const r = (k) => (who * k) % 1;
     const x = (r(97) - 0.5) * 60, z = -(5 + r(57) * 40);
     const s = a.createBufferSource(), p = a.createPanner(), wet = a.createGain(), t = a.currentTime + Math.hypot(x, z) / 343;
-    s.buffer = b; s.playbackRate.value = 0.9 + r(31) * 0.2;
+    s.buffer = b; s.playbackRate.value = name === "walk" ? 1 : 0.9 + r(31) * 0.2;
     p.panningModel = "HRTF"; p.refDistance = 10; p.rolloffFactor = 0.2;
-    p.positionX.value = x; p.positionZ.value = z; wet.gain.value = 0.7;
+    p.positionX.value = x; p.positionZ.value = z; wet.gain.value = clap ? 0.45 : 0.7;
     if (name === "walk") { p.positionX.setValueAtTime(25, t); p.positionX.linearRampToValueAtTime(-25, t + len); }
-    s.connect(p); p.connect(out); p.connect(wet); wet.connect(hall); s.start(t);
+    if (clap) { // shape the noise into the hollow "pop" of cupped hands
+      const band = a.createBiquadFilter(), boost = a.createGain();
+      band.type = "bandpass"; band.frequency.value = 1200; band.Q.value = 0.9; boost.gain.value = 2.5;
+      s.connect(band); band.connect(boost); boost.connect(p);
+    } else s.connect(p);
+    p.connect(out); p.connect(wet); wet.connect(hall); s.start(t);
   }
 
+  const WORD = { clap: "clap", trumpet: "cheer on", sigh: "shrug", walk: "storm out" };
+  const make = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; };
+
   function float(name) {
-    const i = document.createElement("img"), box = document.getElementById("ag-board-stage")?.getBoundingClientRect(), side = !box ? 4 : Math.random() < 0.5 ? Math.max(4, box.left - 68) : Math.min(innerWidth - 68, box.right + 4);
-    i.src = sprite(name); i.alt = name;
-    i.style.cssText = `position:fixed;z-index:9999;width:64px;height:64px;pointer-events:none;image-rendering:pixelated;left:${side}px;bottom:10vh;filter:drop-shadow(1px 0 rgba(255,0,90,.8)) drop-shadow(-1px 0 rgba(0,220,255,.8))`;
-    document.body.appendChild(i);
+    const box = document.getElementById("ag-board-stage")?.getBoundingClientRect(), walk = name === "walk";
+    const low = box ? Math.min(innerHeight - 140, Math.max(8, innerHeight - box.bottom)) : innerHeight * 0.1;
+    const exit = box ? Math.max(8, box.left - 68) : 8;
+    const x = walk ? innerWidth - 140 : !box ? 4 : Math.random() < 0.5 ? Math.max(4, box.left - 68) : Math.min(innerWidth - 68, box.right + 4);
+    let door;
+    if (walk) {
+      door = make("div", `position:fixed;z-index:9998;left:${exit}px;bottom:${low}px;width:52px;height:74px;background:#14101c;border:5px solid #7a4a22;border-bottom:0;pointer-events:none`, document.body);
+      const leaf = make("div", "height:100%;box-sizing:border-box;background:#c8813d;border:3px solid #5b3413;box-shadow:inset -9px 0 0 -4px #ffd21f;transform-origin:left", door);
+      make("span", "position:absolute;left:8px;top:-22px;font:bold 11px monospace;background:#16803c;color:#fff;padding:1px 4px", door).textContent = "EXIT";
+      leaf.animate([0, 0.55, 0.66, 0.8, 0.86, 1].map((offset, k) => ({ offset, transform: `scaleX(${k === 2 || k === 3 ? 0.15 : 1})` })), 3600);
+    }
+    const who = make("div", `position:fixed;z-index:9999;width:64px;height:64px;pointer-events:none;left:${x}px;bottom:${low}px`, document.body);
+    const i = make("img", "width:64px;height:64px;image-rendering:pixelated;filter:drop-shadow(1px 0 rgba(255,0,90,.8)) drop-shadow(-1px 0 rgba(0,220,255,.8))", who);
+    i.src = sprite(name); i.alt = "";
+    make("span", `position:absolute;top:22px;${!walk && x > innerWidth / 2 ? "right" : "left"}:100%;white-space:nowrap;font:bold 12px monospace;color:#14101c;background:#fff8e7;border:2px solid #14101c;border-radius:4px;padding:1px 4px`, who).textContent = WORD[name];
     let f = 0;
     const flip = setInterval(() => i.src = sprite(name, ++f % 2), 220);
-    const frames = name === "walk"
-      ? [...Array(11)].map((_, k) => ({ transform: `translate(${(innerWidth - 68 - side) - k * (innerWidth - 68) / 10}px, ${k % 2 ? -10 : 0}px) rotate(${k % 2 ? 6 : -6}deg)` }))
-      : [...Array(9)].map((_, k) => ({ transform: `translate(${k % 2 ? 18 : -6}px, ${-k * 9}vh) rotate(${k % 2 ? 14 : -14}deg) scale(${k % 2 ? 1.2 : 0.9})`, opacity: k > 6 ? (8 - k) / 2 : 1 }));
-    i.animate(frames, { duration: 3200, easing: "linear" }).onfinish = () => { clearInterval(flip); i.remove(); };
+    let frames;
+    if (walk) {
+      const to = `translate(${exit - x}px, 0) scale(.3)`;
+      frames = [...Array(11)].map((_, k) => ({ offset: k * 0.066, transform: `translate(${(exit - x) * k / 10}px, ${k % 2 ? -8 : 0}px)`, opacity: 1 }));
+      frames.push({ offset: 0.8, transform: to, opacity: 0 }, { offset: 1, transform: to, opacity: 0 });
+    } else {
+      frames = [...Array(9)].map((_, k) => ({ transform: `translate(${k % 2 ? 14 : -4}px, ${-k * 9}vh) rotate(${k % 2 ? 9 : -9}deg)`, opacity: k > 6 ? (8 - k) / 2 : 1 }));
+    }
+    who.animate(frames, { duration: walk ? 3600 : 3200, easing: "linear" }).onfinish = () => { clearInterval(flip); who.remove(); door?.remove(); };
   }
 
   function show(name, who = Math.random()) {
@@ -117,7 +147,7 @@
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("aria-label", n);
       b.style.cssText = `grid-area:${row}/${col};width:56px;height:56px;border-radius:50%;border:3px solid #14101c;background:#fff8e7;padding:4px`;
-      b.innerHTML = `<img src="${sprite(n)}" alt="" style="width:100%;image-rendering:pixelated;filter:drop-shadow(1px 0 #ff005a) drop-shadow(-1px 0 #00dcff)">`;
+      b.innerHTML = `<img src="${sprite(n)}" alt="" style="width:30px;image-rendering:pixelated;filter:drop-shadow(1px 0 #ff005a) drop-shadow(-1px 0 #00dcff)"><small style="display:block;font:bold 9px/1 monospace;color:#14101c">${WORD[n]}</small>`;
       b.onclick = () => {
         if (Date.now() - last < 700) return;
         last = Date.now(); audio(); show(n, seat);

@@ -32,7 +32,7 @@
   function loadStore() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(sKey())); } catch { /* ignore */ }
-    store = { items: Array.isArray(s?.items) ? s.items.slice(0, MAX_ITEMS) : [], after: Number(s?.after) || 0, modAfter: Number(s?.modAfter) || 0, annRead: Array.isArray(s?.annRead) ? s.annRead : [], annDismissed: Array.isArray(s?.annDismissed) ? s.annDismissed : [], ann: Array.isArray(s?.ann) ? s.ann : [] };
+    store = { items: Array.isArray(s?.items) ? s.items.slice(0, MAX_ITEMS) : [], after: Number(s?.after) || 0, modAfter: Number(s?.modAfter) || 0, noteAfter: Number(s?.noteAfter) || 0, hasNotes: !!s?.hasNotes, annRead: Array.isArray(s?.annRead) ? s.annRead : [], annDismissed: Array.isArray(s?.annDismissed) ? s.annDismissed : [], ann: Array.isArray(s?.ann) ? s.ann : [] };
     annList = store.ann;
     try { prefs = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem(pKey())) || {}) }; } catch { prefs = { ...DEFAULT_PREFS }; }
   }
@@ -41,8 +41,8 @@
 
   // which kinds of push this person wants (sent with the device address; "discreet" hides all details)
   const catsFromPrefs = () => ["games", "cheers", "updates", A()?.isStaff?.() ? "mod" : null].filter((c) => c && prefs[c]).concat(prefs.discreet ? ["discreet"] : []);
-  const group = (type) => (type === "mod_post" ? "mod" : type === "update" ? "updates" : /^(game_hype|game_encourage|hype|encourage)$/.test(type) ? "cheers" : "games");
-  const ICON = { game_join: "🎲", game_turn: "🎲", game_over: "🏆", game_hype: "🙌", game_encourage: "🌸", hype: "🙌", encourage: "🌸", update: "📣", mod_post: "📝" };
+  const group = (type) => (type === "mod_post" ? "mod" : type === "update" ? "updates" : /^(game_hype|game_encourage|hype|encourage|comment|reaction)$/.test(type) ? "cheers" : "games");
+  const ICON = { comment: "💬", reaction: "💛", game_join: "🎲", game_turn: "🎲", game_over: "🏆", game_hype: "🙌", game_encourage: "🌸", hype: "🙌", encourage: "🌸", update: "📣", mod_post: "📝" };
 
   // ---------- adding ----------
   const newToasts = [];
@@ -65,7 +65,7 @@
 
   // anonymous hype / encouragement on posts and comments (called by social.js)
   function cheer({ kind, n = 1, comment = false }) {
-    if (!uid) return;
+    if (!uid || store?.hasNotes) return;
     const enc = kind === "encourage", key = `post:${kind}`;
     const prev = store.items.find((x) => x.key === key && !x.read);
     const total = (prev?.count || 0) + Math.max(1, n);
@@ -94,8 +94,25 @@
       saveStore(); flushToasts();
     } catch { /* offline */ } finally { modBusy = false; }
   }
+  const NOTE = { hype: "🙌 Someone hyped your post", encourage: "🌸 Someone encouraged your post", hype_comment: "🙌 Someone hyped your comment", encourage_comment: "🌸 Someone encouraged your comment", care: "💛 Someone sent you care", strength: "💪 Someone sent you strength", relate: "🤝 Someone relates to your post", comment: "💬 New comment on your post" };
+  let noteBusy = false;
+  async function pollPosts() {
+    const sb = A()?.sb; if (!sb || !uid || noteBusy) return;
+    noteBusy = true;
+    try {
+      const r = await sb.from("post_notes").select("id,post_id,kind,snippet,created_at").gt("id", store.noteAfter || 0).order("id", { ascending: false }).limit(30);
+      if (r.error) return; // forum-post-notes.sql not installed yet
+      store.hasNotes = true;
+      for (const n of (r.data || []).reverse()) {
+        store.noteAfter = n.id;
+        add({ id: `p${n.id}`, type: n.kind === "comment" ? "comment" : /^encourage/.test(n.kind) ? "encourage" : /^hype/.test(n.kind) ? "hype" : "reaction",
+          title: NOTE[n.kind] || "Someone reacted to your post", body: `Post: “${n.snippet}”`, ts: Date.parse(n.created_at) || Date.now() });
+      }
+      saveStore(); flushToasts();
+    } catch { /* offline */ } finally { noteBusy = false; }
+  }
   async function pollServer() {
-    pollMod();
+    pollMod(); pollPosts();
     const t = await token(); if (!t || !uid) return;
     try {
       const r = await fetch(`/api/notifications?after=${store.after}`, { headers: { Authorization: `Bearer ${t}` }, cache: "no-store" });
@@ -141,6 +158,7 @@
     uid = id; store = null; annList = []; devList = [];
     if (uid) {
       loadStore(); startPolling();
+      if (location.search.includes("notif=1")) { history.replaceState(null, "", location.pathname); open(); }
       window.ylPush?.refresh(catsFromPrefs());                       // keep this device's push address up to date
       const auth = A()?.sb?.auth;                                     // a log-out removes this device's push address first
       try {
@@ -220,6 +238,7 @@
   }
   async function deviceAlert(it) {
     if (!prefs.device || !document.hidden) return;
+    if ((await window.ylPush?.status?.())?.enabled) return; // push already alerts this device
     try {
       const LN = window.Capacitor?.Plugins?.LocalNotifications;
       if (LN) { await LN.schedule({ notifications: [{ id: Math.floor(Date.now() % 2e9), title: clip(it.title, 60), body: clip(it.body, 120), schedule: { at: new Date(Date.now() + 300) } }] }); return; }
