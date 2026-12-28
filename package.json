@@ -7,10 +7,12 @@
     "build": "node -e \"console.log('Static site ready')\"",
     "lint": "node tools/lint.js",
     "build:css": "npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i tools/tailwind.input.css -o public/tailwind.css --minify",
-    "build:dark": "python3 tools/make-dark-css.py"
+    "build:dark": "python3 tools/make-dark-css.py",
+    "push:keys": "node tools/make-push-keys.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "web-push": "^3.6.7"
   }
 }

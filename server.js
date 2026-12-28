@@ -54,6 +54,7 @@ app.use('/api', rateLimit(240, 60000, 'api'));                        // everyth
 app.use('/api/games/create', rateLimit(6, 60000, 'create'));           // making tables
 app.use('/api/games/:id/join', rateLimit(30, 60000, 'join'));
 app.use('/api/games/stream', rateLimit(20, 60000, 'stream'));
+app.use('/api/push', rateLimit(60, 60000, 'push'));
 
 // ---------- CORS for the Android app (it loads its pages from https://localhost and calls this server) ----------
 const APP_ORIGINS = new Set(['https://localhost', 'capacitor://localhost']);
@@ -99,6 +100,10 @@ function readPublicSupabaseConfig() {
 }
 
 const SB_CFG = readPublicSupabaseConfig();
+
+// ---------- Push notifications (see push-server.js and PUSH.md) ----------
+const { createPush } = require('./push-server.js');
+const push = createPush({ env: { ...process.env, SUPABASE_URL: SB_CFG.url, SUPABASE_ANON_KEY: SB_CFG.anonKey } });
 
 // ---------- Auth verification via Supabase Auth ----------
 const authCache = new Map(); // tokenHash -> { uid, exp, cachedAt }
@@ -216,7 +221,7 @@ const ALLOWED_GAMES = new Set([
   'chess', 'checkers',
 ]);
 // Max simultaneous (waiting + active) tables PER GAME
-const MAX_GAME_INSTANCES = 5;
+const MAX_GAME_INSTANCES = 15;
 const STATE_FILE = '/tmp/ylz-african-games-state.json';
 
 const gameStore = {
@@ -374,6 +379,8 @@ function notifyUser(uid, n) {
   });
   notifStore.byUser[uid] = list.slice(-NOTIF_MAX_PER_USER);
   saveNotifs();
+  // also a push, for people who are not looking at the site right now (generic text only)
+  try { push.notifyUser(uid, /^game_(hype|encourage)$/.test(n.type) ? 'cheers' : 'games', String(n.type).replace('game_', '')); } catch { /* push is a bonus */ }
 }
 function clearNotifKey(uid, key) {
   const list = notifStore.byUser[uid];
@@ -382,6 +389,18 @@ function clearNotifKey(uid, key) {
   if (next.length !== list.length) { notifStore.byUser[uid] = next; saveNotifs(); }
 }
 const otherPlayer = (room, uid) => (room.player1_id === uid ? room.player2_id : room.player1_id);
+
+app.get('/api/push/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(push.config());
+});
+// called by the database when something happens (a cheer, a developer notice, a new post for moderators)
+app.post('/api/push/hook', async (req, res) => {
+  try {
+    const r = await push.handleHook(String(req.headers['x-push-secret'] || ''), req.body);
+    res.status(r.status).json(r.json);
+  } catch { res.status(500).json({ error: 'failed' }); }
+});
 
 app.get('/api/notifications', async (req, res) => {
   const auth = await verifyBearerUser(req);

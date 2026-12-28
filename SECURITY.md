@@ -15,7 +15,7 @@ Reviewed: code of the website, server, SQL files, Dock encryption and the Androi
 
 ## Needs YOUR action
 1. **Deploy and check.** After deploying, open `/server.js`, `/forum-ads.sql` and `/package.json` on your site. You should get the normal site page, never code. In Vercel the **Output Directory is now `public`** (it comes from `vercel.json`).
-2. **Run `security-check.sql`** in Supabase (read-only). The important questions: is RLS on for every table; can an ordinary user change their own `role` (block 5 must fail); can people read other people's emails.
+2. **Run `security-check.sql`** in Supabase (read-only). Run it one numbered block at a time. The important questions: is RLS on for every table (block 1: no rows); can an ordinary user change their own `role` (block 5 must say PASS, it needs no editing); can people read other people's emails (block 7).
 3. **Supabase > Authentication settings:** email confirmation ON; minimum password length 8 or more and leaked-password protection if your plan has it; enable CAPTCHA/bot protection for sign-up; **Site URL and Redirect URLs** limited to your real addresses (`https://youth-ladder-3.vercel.app` and its `/welcome`); switch off sign-in providers you do not use; staff (moderators, admins, developers) should use strong, unique passwords.
 4. **Google AdSense** still loads a Google script on every page, including the page where the Dock passcode is typed. It is the one remaining third-party script. Safer: keep it, but load it only when the Games page opens (the code already supports this); do this only after AdSense has verified the site.
 5. **Keep the Android signing key private** (`youth-ladder-release.jks` and its passwords). Anyone with it can publish a fake update to your players.
@@ -31,6 +31,9 @@ Reviewed: code of the website, server, SQL files, Dock encryption and the Androi
 
 ## Added later: encrypted cloud backup
 See `CLOUD-BACKUP.md` (design, threat model and limits). Highlights: backup = a second AES-256-GCM lock with a random 256-bit key written as 24 words, around the already-encrypted Dock; the file has no header, name or text and is padded to hide its size; no cloud account is connected (the file goes through the device's Save/Share menu); the Android app blocks screenshots. Not yet independently audited.
+
+## Added later: push notifications
+See `PUSH.md`. Generic encrypted messages, discreet by default, addresses deleted on log-out, and the server holds only a narrow secret (not a database master key).
 
 ## Known limits (accepted for now)
 * Game moves are trusted from the players' browsers. A determined player could claim a win. Impact is cosmetic.
