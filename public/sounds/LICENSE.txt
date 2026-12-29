@@ -1,0 +1,1 @@
+clap-1..4.wav: hand claps from the Versilian Community Sample Library (github.com/sgossner/VCSL), CC0 1.0 public domain. Cut into single claps, mono, level matched.

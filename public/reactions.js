@@ -34,11 +34,14 @@
     try { const v = +sessionStorage.getItem("ylz-seat") || Math.random(); sessionStorage.setItem("ylz-seat", v); return v; }
     catch { return Math.random(); }
   })();
-  let out;
+  let out, claps, prev = -1; // prev: the last clap played, so the same one never plays twice in a row
   function audio() {
     if (ac) { ac.resume(); return ac; }
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    out = ac.createDynamicsCompressor(); out.connect(ac.destination); // lets many reactions stack without distorting
+    out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+    out.threshold.value = -8; out.ratio.value = 4; out.attack.value = 0.002; out.release.value = 0.12; // gentle, so more claps sound like more people
+    claps = Promise.allSettled([1, 2, 3, 4].map((n) => fetch(`./sounds/clap-${n}.wav`).then((r) => r.arrayBuffer()).then((d) => ac.decodeAudioData(d))))
+      .then((all) => all.filter((r) => r.status === "fulfilled").map((r) => r.value)); // lets many reactions stack without distorting
     // Simulated 100 m x 100 m hall: distinct wall echoes, then a soft tail that loses its brightness.
     const sr = ac.sampleRate, buf = ac.createBuffer(2, sr * 3, sr);
     for (let c = 0; c < 2; c++) {
@@ -57,7 +60,6 @@
   const noise = () => Math.random() * 2 - 1, TAU = 2 * Math.PI;
   let air = 0;
   const tone = {
-    clap: [0.2, (t) => noise() * (t < 0.022 ? Math.exp(-(t % 0.011) * 500) : Math.exp(-(t - 0.022) * 40) * 0.7)],
     trumpet: [0.9, (t) => {
       const k = Math.min(3, t / 0.14 | 0), f = [392, 523, 659, 784][k], w = TAU * f * t + 1.5 * Math.sin(TAU * 6 * t);
       return 0.45 * (Math.sin(w) + 0.6 * Math.sin(2 * w) + 0.35 * Math.sin(3 * w)) * Math.min(1, (t - k * 0.14) * 40, (0.9 - t) * 4);
@@ -73,28 +75,26 @@
       return t < 2.4 ? step(t % 0.36) + 0.5 * step(t % 0.36 - 0.08) : 0;
     }]
   };
-  function play(name, who) {
-    const a = audio(), [len, fn] = tone[name], clap = name === "clap", rate = clap ? 22050 : R, b = a.createBuffer(1, len * rate, rate);
-    b.getChannelData(0).forEach((_, i, d) => d[i] = Math.round(Math.max(-1, Math.min(1, fn(i / rate))) * 64) / 128);
-    const r = (k) => (who * k) % 1;
-    const x = (r(97) - 0.5) * 60, z = -(5 + r(57) * 40);
-    const s = a.createBufferSource(), p = a.createPanner(), wet = a.createGain(), t = a.currentTime + Math.hypot(x, z) / 343;
-    s.buffer = b; s.playbackRate.value = name === "walk" ? 1 : 0.9 + r(31) * 0.2;
+  function place(name, who, buffer, speed) {
+    const r = (k) => (who * k) % 1, x = (r(97) - 0.5) * 60, z = -(5 + r(57) * 40);
+    const s = ac.createBufferSource(), p = ac.createPanner(), wet = ac.createGain(), t = ac.currentTime + Math.hypot(x, z) / 343;
+    s.buffer = buffer; s.playbackRate.value = speed;
     p.panningModel = "HRTF"; p.refDistance = 10; p.rolloffFactor = 0.2;
-    p.positionX.value = x; p.positionZ.value = z; wet.gain.value = clap ? 0.45 : 0.7;
-    if (name === "walk") { p.positionX.setValueAtTime(25, t); p.positionX.linearRampToValueAtTime(-25, t + len); }
-    if (clap) { // shape the noise into the hollow "pop" of cupped hands
-      const band = a.createBiquadFilter(), boost = a.createGain();
-      band.type = "bandpass"; band.frequency.value = 1200; band.Q.value = 0.9; boost.gain.value = 2.5;
-      s.connect(band); band.connect(boost); boost.connect(p);
-    } else s.connect(p);
-    p.connect(out); p.connect(wet); wet.connect(hall); s.start(t);
+    p.positionX.value = x; p.positionZ.value = z; wet.gain.value = name === "clap" ? 0.3 : 0.7;
+    if (name === "walk") { p.positionX.setValueAtTime(25, t); p.positionX.linearRampToValueAtTime(-25, t + buffer.duration); }
+    s.connect(p); p.connect(out); p.connect(wet); wet.connect(hall); s.start(t);
+    s.onended = () => { p.disconnect(); wet.disconnect(); };
+  }
+  function play(name, who) {
+    const a = audio(), r = (k) => (who * k) % 1;
+    if (name === "clap") return claps.then((list) => list.length && place(name, who, list[prev = (prev + 1 + (Math.random() * (list.length - 1) | 0)) % list.length], 0.96 + Math.random() * 0.08));
+    const [len, fn] = tone[name], b = a.createBuffer(1, len * R, R);
+    b.getChannelData(0).forEach((_, i, d) => d[i] = Math.round(Math.max(-1, Math.min(1, fn(i / R))) * 64) / 128);
+    place(name, who, b, name === "walk" ? 1 : 0.9 + r(31) * 0.2);
   }
 
-  const WORD = { clap: "clap", trumpet: "cheer on", sigh: "shrug", walk: "storm out" };
-  const make = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; };
-
   function float(name) {
+    if (document.querySelectorAll(`[data-ylz="${name}"]`).length >= 24) return; // sound still stacks
     const box = document.getElementById("ag-board-stage")?.getBoundingClientRect(), walk = name === "walk";
     const low = box ? Math.min(innerHeight - 140, Math.max(8, innerHeight - box.bottom)) : innerHeight * 0.1;
     const exit = box ? Math.max(8, box.left - 68) : 8;
@@ -108,6 +108,7 @@
     }
     const who = make("div", `position:fixed;z-index:9999;width:64px;height:64px;pointer-events:none;left:${x}px;bottom:${low}px`, document.body);
     const i = make("img", "width:64px;height:64px;image-rendering:pixelated;filter:drop-shadow(1px 0 rgba(255,0,90,.8)) drop-shadow(-1px 0 rgba(0,220,255,.8))", who);
+    who.dataset.ylz = name; if (name === "clap") who.style.marginBottom = `${Math.random() * 60}px`;
     i.src = sprite(name); i.alt = "";
     make("span", `position:absolute;top:22px;${!walk && x > innerWidth / 2 ? "right" : "left"}:100%;white-space:nowrap;font:bold 12px monospace;color:#14101c;background:#fff8e7;border:2px solid #14101c;border-radius:4px;padding:1px 4px`, who).textContent = WORD[name];
     let f = 0;
@@ -132,6 +133,16 @@
     }
   }
 
+  let taps = [];
+  function bundle() {
+    if (taps.push(Date.now()) > 1) return;
+    const room = ch;
+    setTimeout(() => {
+      room?.send({ type: "broadcast", event: "r", payload: { n: "clap", s: seat, at: taps.map((t) => t - taps[0]) } });
+      taps = [];
+    }, 200);
+  }
+
   function pad(room, sb, isSpectator) {
     spectator = isSpectator;
     document.addEventListener("pointerdown", audio, { once: true }); // browsers block sound until a tap
@@ -139,7 +150,7 @@
       if (ch) sb.removeChannel(ch);
       chId = room.id;
       ch = sb.channel("ylz-react-" + room.id);
-      ch.on("broadcast", { event: "r" }, ({ payload }) => show(payload?.n, payload?.s)).subscribe();
+      ch.on("broadcast", { event: "r" }, ({ payload }) => (Array.isArray(payload?.at) ? payload.at.slice(0, 12) : [0]).forEach((d) => setTimeout(() => show(payload?.n, payload?.s), Math.min(+d || 0, 400)))).subscribe();
     }
     const wrap = document.createElement("div");
     wrap.style.cssText = "display:grid;grid-template-columns:repeat(3,56px);gap:4px;justify-content:center;margin:12px 0";
@@ -148,11 +159,13 @@
       b.type = "button"; b.setAttribute("aria-label", n);
       b.style.cssText = `grid-area:${row}/${col};width:56px;height:56px;border-radius:50%;border:3px solid #14101c;background:#fff8e7;padding:4px`;
       b.innerHTML = `<img src="${sprite(n)}" alt="" style="width:30px;image-rendering:pixelated;filter:drop-shadow(1px 0 #ff005a) drop-shadow(-1px 0 #00dcff)"><small style="display:block;font:bold 9px/1 monospace;color:#14101c">${WORD[n]}</small>`;
-      b.onclick = () => {
-        if (Date.now() - last < 700) return;
-        last = Date.now(); audio(); show(n, seat);
-        ch?.send({ type: "broadcast", event: "r", payload: { n, s: seat } });
+      const tap = () => {
+        if (n !== "clap") { if (Date.now() - last < 700) return; last = Date.now(); }
+        audio(); show(n, seat);
+        if (n === "clap") bundle(); else ch?.send({ type: "broadcast", event: "r", payload: { n, s: seat } });
       };
+      b.style.touchAction = "manipulation"; b.style.userSelect = "none";
+      if (n === "clap") { b.onpointerdown = tap; b.onclick = (e) => e.detail === 0 && tap(); } else b.onclick = tap;
       wrap.appendChild(b);
     });
     [["snd", "Sound", !isSpectator ? false : true, 1], ["fx", "Effects", true, 3]].forEach(([k, label, d, col]) => {
