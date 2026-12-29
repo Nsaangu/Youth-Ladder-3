@@ -15,6 +15,7 @@ alter table public.audit_log enable row level security;
 
 -- Admins and developers can read it. Nobody can write to it directly;
 -- only the functions below (security definer) add rows.
+drop policy if exists "audit read" on public.audit_log;
 create policy "audit read" on public.audit_log for select to authenticated
   using (public.my_role() in ('admin','developer'));
 
