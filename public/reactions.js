@@ -93,6 +93,9 @@
     place(name, who, b, name === "walk" ? 1 : 0.9 + r(31) * 0.2);
   }
 
+  const WORD = { clap: "clap", trumpet: "cheer on", sigh: "shrug", walk: "storm out" };
+  const make = (tag, css, parent) => { const e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; };
+
   function float(name) {
     if (document.querySelectorAll(`[data-ylz="${name}"]`).length >= 24) return; // sound still stacks
     const box = document.getElementById("ag-board-stage")?.getBoundingClientRect(), walk = name === "walk";
